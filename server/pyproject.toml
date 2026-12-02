@@ -10,6 +10,7 @@ dependencies = [
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",
     "gunicorn>=27.0.1",
+    "pillow>=13.0.0",
     "psycopg[binary]>=3.3.9",
     "redis>=8.2.0",
 ]
@@ -48,8 +49,14 @@ select = [
   "T20",      # prohibe print()
 ]
 
+ignore = [
+  "RUF012",  # falso positivo en Django: Meta, admin y listas de clase se declaran así
+  "RUF001", "RUF002", "RUF003",  # texto en español con «», ×, · es intencional
+]
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert permitido en tests
+"tests/**" = ["S101", "S105", "S106"]  # assert y contraseñas de prueba permitidos en tests
+"apps/common/management/**" = ["S105"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -59,6 +66,9 @@ quote-style = "double"
 python_version = "3.13"
 strict = true
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+# Se tipa de forma estricta el código de producción. Los tests se validan con pytest:
+# factory-boy no publica tipos, así que mypy no puede inferir los objetos que crea.
+files = ["apps", "config"]
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
@@ -72,5 +82,9 @@ django_settings_module = "config.settings.test"
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
-addopts = "--cov=apps --cov-report=term-missing -ra"
+addopts = "--cov=apps --cov-report=term-missing --cov-fail-under=80 -ra"
 testpaths = ["tests"]
+
+# ---------------------------------------------------------------- Cobertura
+[tool.coverage.run]
+omit = ["*/migrations/*", "*/admin.py", "*/apps.py"]

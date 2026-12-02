@@ -43,7 +43,7 @@ colabore en el repositorio.
 ```bash
 docker compose up -d --build                        # levantar el stack
 docker compose exec server ruff check .             # lint backend
-docker compose exec server mypy .                   # tipos backend
+docker compose exec server mypy                     # tipos backend
 docker compose exec server pytest                   # tests backend
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```

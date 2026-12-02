@@ -5,16 +5,18 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 
 > **Estado:** refactor en curso. El código nuevo vive en `server/` y `web/`. El código
 > anterior (`Backend/` y `Frontend/`) se conserva como referencia hasta terminar la
-> migración y luego se elimina.
+> migración y luego se elimina. Avance: Fase 0 (infraestructura y tooling) y Fase 1
+> (dominio del backend) completadas; sigue la Fase 2 (API HTTP segura).
 
 ## Contenido
 
 1. [Estructura](#estructura)
 2. [Inicio rápido](#inicio-rápido)
 3. [Guía de Docker Compose](#guía-de-docker-compose-postgres--postgis--redis)
-4. [Mapas](#mapas)
-5. [Calidad automática y CI](#calidad-automática-y-ci)
-6. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
+4. [Backend: modelo de dominio](#backend-modelo-de-dominio-fase-1)
+5. [Mapas](#mapas)
+6. [Calidad automática y CI](#calidad-automática-y-ci)
+7. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
 
 ## Estructura
 
@@ -87,7 +89,7 @@ Direcciones disponibles:
 | --------------- | -------------------------------- |
 | Web (Vite)      | http://localhost:5173            |
 | API             | http://localhost:8000/api/v1/    |
-| Swagger / docs  | http://localhost:8000/api/docs/  |
+| Swagger / docs  | http://localhost:8000/api/docs/ (solo en desarrollo) |
 | Admin de Django | http://localhost:8000/admin/     |
 | PostgreSQL      | `localhost:5432` (usuario/clave de `.env`) |
 | Redis           | `localhost:6379`                 |
@@ -131,10 +133,10 @@ cd web && npm install && npm run dev
 # Servidor (dentro del contenedor)
 docker compose exec server python manage.py makemigrations
 docker compose exec server python manage.py migrate
-docker compose exec server pytest                 # tests con cobertura
+docker compose exec server pytest                 # tests (exige cobertura mínima del 80%)
 docker compose exec server ruff check .           # lint
 docker compose exec server ruff format .          # formato
-docker compose exec server mypy .                 # tipos (modo estricto)
+docker compose exec server mypy                   # tipos (modo estricto, apps/ y config/)
 
 # Web (fuera de Docker)
 cd web
@@ -183,6 +185,120 @@ El `docker-compose.yml` actual es **solo para desarrollo** (código montado como
 `runserver`, puertos expuestos). Para producción se usará el mismo `server/Dockerfile`
 con `config.settings.prod` y gunicorn, Postgres y Redis gestionados, y la web compilada
 (`npm run build`) servida como estáticos.
+
+## Backend: modelo de dominio (Fase 1)
+
+El backend se organiza en una app de Django por dominio. Los identificadores del código
+están en inglés y los textos visibles para el usuario en español.
+
+| App         | Responsabilidad                                                                 |
+| ----------- | ------------------------------------------------------------------------------- |
+| `common`    | Excepciones de dominio, utilidades geográficas, modelo base con fechas, `seed_demo` |
+| `accounts`  | Usuario (login por correo, roles) y perfil de repartidor                        |
+| `merchants` | Comercios: slug, ubicación PostGIS, radio de entrega, horarios, aprobación      |
+| `catalog`   | Categorías, productos, grupos de opciones y opciones (extras)                   |
+| `addresses` | Direcciones del usuario con ubicación y una predeterminada                      |
+| `cart`      | Carrito único por usuario (puede mezclar comercios)                             |
+| `orders`    | Compra (`Checkout`), pedidos, ítems, historial y máquina de estados             |
+| `delivery`  | Ubicación de repartidores, disponibilidad y asignación de pedidos               |
+
+Convención de capas dentro de cada app:
+
+- `models.py`: datos y restricciones de integridad (también a nivel de base de datos).
+- `services.py`: **toda la escritura**. Cada caso de uso es una función con argumentos
+  nombrados que corre en una transacción y valida las reglas de negocio.
+- `selectors.py`: consultas de lectura (incluidas las geoespaciales).
+- Los servicios lanzan excepciones de `apps/common/exceptions.py`
+  (`ValidationFailed`, `Forbidden`, `NotFound`, `Conflict`, `InvalidTransition`). La capa
+  HTTP de la Fase 2 las traducirá a 400, 403, 404 y 409.
+
+### Ciclo de vida de un pedido
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> accepted: comercio
+    pending --> cancelled: cliente / comercio
+    accepted --> preparing: comercio
+    accepted --> cancelled: comercio
+    preparing --> ready: comercio
+    preparing --> cancelled: comercio
+    ready --> on_the_way: repartidor asignado
+    ready --> cancelled: comercio
+    on_the_way --> delivered: repartidor asignado
+    delivered --> [*]
+    cancelled --> [*]
+```
+
+Las transiciones válidas viven en `apps/orders/states.py`. Además del rol, el servicio
+comprueba que el actor sea parte del pedido (el cliente que lo hizo, el dueño del comercio
+o el repartidor asignado); el rol `admin` puede ejecutar cualquier transición válida. Cada
+cambio queda en el historial (`OrderStatusChange`).
+
+### Reglas de negocio garantizadas por el servidor
+
+- **Precios:** `place_order` recalcula precios y totales desde la base de datos; el cliente
+  nunca los envía. Cada pedido guarda una copia de nombre, precio y dirección, así que
+  cambios posteriores del catálogo no lo alteran.
+- **Compra multi-comercio:** un `Checkout` agrupa un pedido por comercio, todo en una
+  transacción. Si un comercio no puede atender, no se crea nada y el carrito queda intacto.
+- **Cobertura:** el comercio debe estar aprobado, abierto y dentro de su horario, y la
+  dirección dentro de su radio de entrega (distancia calculada con PostGIS).
+- **Asignación de repartidor:** `assign_courier` bloquea la fila del pedido
+  (`SELECT ... FOR UPDATE`); si dos repartidores lo intentan a la vez, el segundo recibe un
+  conflicto. Solo se asignan pedidos en estado «listo» a repartidores aprobados y disponibles.
+- **Integridad en base de datos:** restricciones `CHECK` (importes no negativos,
+  `total = subtotal + envío`), una dirección predeterminada por usuario y correo único sin
+  distinguir mayúsculas.
+
+### Datos de demostración
+
+```bash
+docker compose exec server python manage.py seed_demo
+```
+
+Crea 5 cuentas (`admin@`, `cliente@`, `pizzeria@`, `burger@` y `repartidor@mico.test`),
+dos comercios con menú y extras, y una dirección para el cliente. La contraseña de todas es
+`mico-demo-123` (o la que indiques con `--password`). Es idempotente y **solo funciona con
+`DEBUG=True`**. El panel de administración está en http://localhost:8000/admin/.
+
+### Migraciones y base de datos local
+
+Las migraciones están versionadas en cada app (`apps/*/migrations/`). Tras cambiar un modelo:
+
+```bash
+docker compose exec server python manage.py makemigrations
+docker compose exec server python manage.py migrate
+```
+
+Si alguien tiene una base local creada antes de la Fase 1, debe recrearla, porque cambió el
+modelo de usuario (`AUTH_USER_MODEL`) y Django no permite migrar ese cambio sobre datos
+existentes:
+
+```bash
+docker compose stop server
+docker compose exec db sh -c 'dropdb -U $POSTGRES_USER --force $POSTGRES_DB && createdb -U $POSTGRES_USER $POSTGRES_DB'
+docker compose up -d server
+```
+
+### Configuración de producción
+
+`config.settings.prod` exige `ALLOWED_HOSTS` y activa HTTPS obligatorio, HSTS, cookies
+seguras y Content Security Policy (nativa de Django). Variables adicionales:
+
+| Variable            | Por defecto | Efecto                                                              |
+| ------------------- | ----------- | ------------------------------------------------------------------- |
+| `ALLOWED_HOSTS`     | (obligatoria) | Lista de dominios permitidos, separados por comas                 |
+| `API_DOCS_ENABLED`  | `False`     | Publica Swagger y el esquema OpenAPI (en desarrollo siempre están activos) |
+| `CSP_REPORT_ONLY`   | `False`     | Solo reporta violaciones de la CSP sin bloquearlas (para pruebas)   |
+| `SECURE_SSL_REDIRECT` | `True`    | Redirige HTTP a HTTPS                                               |
+
+Verificación de la configuración de producción:
+
+```bash
+docker compose run --rm -e ALLOWED_HOSTS=api.ejemplo.com -e SECRET_KEY=<clave-larga-aleatoria> \
+  server python manage.py check --deploy --settings=config.settings.prod
+```
 
 ## Mapas
 
@@ -279,6 +395,13 @@ Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indic
 - **Rol:** conexión a la base de datos.
 - **Reemplaza a:** `psycopg2-binary` (versión antigua, solo síncrona).
 
+#### Pillow ✅
+- **Qué es:** biblioteca de procesamiento de imágenes de Python.
+- **Función general:** abrir, validar y transformar imágenes.
+- **Aporte a MicO:** Django la exige para los campos `ImageField` (logos de comercios, imágenes de productos y foto de perfil). Además valida que lo subido sea realmente una imagen.
+- **Rol:** dependencia de los modelos `Merchant`, `Product` y `User`.
+- **Reemplaza a:** la misma dependencia ya usada en el código anterior (`pillow==11.3.0`), ahora en la versión 13.
+
 #### Gunicorn ✅
 - **Qué es:** servidor HTTP de aplicaciones Python (WSGI).
 - **Función general:** el servidor de desarrollo de Django (`runserver`) no es apto para producción; Gunicorn gestiona múltiples procesos trabajadores.
@@ -359,7 +482,7 @@ Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indic
 - **Qué son:** mypy es un verificador estático de tipos; los *stubs* le enseñan los tipos de Django y DRF.
 - **Función general:** detecta errores de tipo antes de ejecutar (pasar `None` donde se espera un `str`, atributos inexistentes).
 - **Aporte a MicO:** en modo `strict`, cada función debe declarar sus tipos. Ya encontró problemas en el primer esqueleto (anotaciones incorrectas en las vistas). Su plugin de Django entiende los modelos, así que un `Pedido.estado` mal usado se detecta sin correr la app.
-- **Rol:** `mypy .` en CI y localmente.
+- **Rol:** `mypy` en CI y localmente. Se aplica en modo estricto a `apps/` y `config/`; los tests no se tipan porque factory-boy no publica tipos (se validan con pytest).
 - **Reemplaza a:** código sin tipos, donde los errores aparecían en producción.
 
 #### pytest + pytest-django + pytest-cov + factory-boy ✅
