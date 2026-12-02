@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import '../styles/ubicacion.css';
+import { MAP_STYLE_URL } from '../utils/mapStyle';
 
 const UbicacionPage = () => {
   const mapRef = useRef(null);
@@ -74,7 +75,7 @@ const UbicacionPage = () => {
     if (!mapInstance.current) {
       mapInstance.current = new maplibregl.Map({
         container: mapRef.current,
-        style: `https://api.maptiler.com/maps/streets/style.json?key=HGPx4i0Pm39GPzeBQ2Q0`,
+        style: MAP_STYLE_URL,
         center: [lng, lat],
         zoom: 14,
       });

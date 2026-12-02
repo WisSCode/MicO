@@ -5,9 +5,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import '../styles/repartidor-home.css';
 import { FaMapMarkerAlt, FaRoute, FaEye, FaCheck, FaTimes, FaDollarSign, FaPhone, FaCalendarAlt, FaCreditCard, FaBox, FaUser } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
+import { MAP_STYLE_URL } from '../utils/mapStyle';
 
-
-const MAPTILER_KEY = 'HGPx4i0Pm39GPzeBQ2Q0';
 
 const HomeRepartidorPage = () => {
   const [stats, setStats] = useState({ total: 0, entregadas: 0, pendientes: 0, disponibles: 0 });
@@ -474,10 +473,10 @@ const HomeRepartidorPage = () => {
     try {
       map = new maplibregl.Map({
         container: contenedorId,
-        style: `https://api.maptiler.com/maps/streets/style.json?key=${MAPTILER_KEY}`,
+        style: MAP_STYLE_URL,
         center: [centerLng, centerLat],
         zoom: 12,
-        attributionControl: false
+        attributionControl: { compact: true }
       });
 
       console.log('✅ Mapa creado exitosamente');

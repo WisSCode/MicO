@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+/* Tokens de diseño: se definirán por completo en la Fase 4 (design system). */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
