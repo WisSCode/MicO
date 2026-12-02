@@ -1,0 +1,11 @@
+# Normaliza finales de línea para evitar diffs ruidosos entre Windows/macOS/Linux
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff2 binary

@@ -1,0 +1,45 @@
+# Hooks que corren antes de cada commit. Instalación: `uv run --project server pre-commit install`
+# El código legacy (Backend/, Frontend/) queda excluido hasta ser retirado.
+exclude: ^(Backend|Frontend)/
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: ^server/
+      - id: ruff-format
+        files: ^server/
+
+  - repo: local
+    hooks:
+      - id: web-prettier
+        name: prettier (web)
+        entry: npm --prefix web run format:check
+        language: system
+        files: ^web/
+        pass_filenames: false
+      - id: web-eslint
+        name: eslint (web)
+        entry: npm --prefix web run lint
+        language: system
+        files: ^web/
+        pass_filenames: false

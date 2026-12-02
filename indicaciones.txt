@@ -1,7 +1,7 @@
 // Ale - Frontend
-a. Login/Registro de cliente  -> home -> 
-b. seleccionas un local(especificado en el home) -> muestra los productos 
--> detalles del producto 
+a. Login/Registro de cliente  -> home ->
+b. seleccionas un local(especificado en el home) -> muestra los productos
+-> detalles del producto
 c. Estado del pedido por etapas simple (Visualización por etapas)
 d. Historial de pedidos
 e. Pantallas para clientes de los productos por empresa
@@ -15,12 +15,12 @@ imagenes Unsplash
 Información de pago??? (quitarlo)
 
 
-// cambiar 
+// cambiar
 colores a azul
 
 
 // explicacion
-MicO Food Delivery App 
+MicO Food Delivery App
 
 Core Features Implemented:
 
@@ -134,4 +134,3 @@ Ready for Production:
 * Modern, clean design
 * Fully responsive
 * Performance optimized
-
