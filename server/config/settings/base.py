@@ -12,6 +12,8 @@ environ.Env.read_env(BASE_DIR.parent / ".env")  # .env en la raíz del repositor
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
+# Swagger/OpenAPI públicos solo en desarrollo, salvo que se habilite explícitamente
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=DEBUG)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -28,7 +30,16 @@ INSTALLED_APPS = [
     "django_filters",
     # Apps del proyecto
     "apps.common",
+    "apps.accounts",
+    "apps.merchants",
+    "apps.catalog",
+    "apps.addresses",
+    "apps.cart",
+    "apps.orders",
+    "apps.delivery",
 ]
+
+AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -55,6 +66,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "django.template.context_processors.csp",
             ],
         },
     },
@@ -108,3 +120,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# --- Reglas de negocio configurables ---
+# Una ubicación de repartidor más antigua que esto se considera inactiva
+COURIER_LOCATION_TTL_MINUTES = 5
+# Tope de unidades por línea del carrito
+CART_MAX_LINE_QUANTITY = 50
