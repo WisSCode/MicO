@@ -12,6 +12,7 @@ from apps.orders.models import (
     PaymentMethod,
 )
 from apps.orders.states import ACTION_BY_STATUS, allowed_actions
+from apps.payments.models import PaymentStatus
 
 
 class OrderItemOptionSerializer(serializers.ModelSerializer):
@@ -60,6 +61,7 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True)
     history = StatusChangeSerializer(many=True)
     allowed_actions = serializers.SerializerMethodField()
+    payment_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -68,6 +70,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "checkout",
             "status",
             "payment_method",
+            "payment_status",
             "notes",
             "subtotal",
             "delivery_fee",
@@ -88,6 +91,11 @@ class OrderSerializer(serializers.ModelSerializer):
             "created_at",
         )
 
+    @extend_schema_field(serializers.ChoiceField(choices=PaymentStatus.choices, allow_null=True))
+    def get_payment_status(self, order: Order) -> str | None:
+        payment = getattr(order.checkout, "payment", None)
+        return payment.status if payment else None
+
     @extend_schema_field(
         serializers.ListField(child=serializers.ChoiceField(list(ACTION_BY_STATUS.values())))
     )
@@ -96,6 +104,8 @@ class OrderSerializer(serializers.ModelSerializer):
             status=order.status,
             role=self.context["request"].user.role,
             has_courier=order.courier_id is not None,
+            paid=order.payment_method == PaymentMethod.CASH
+            or self.get_payment_status(order) == PaymentStatus.SUCCEEDED,
         )
 
 
@@ -124,3 +134,18 @@ class CheckoutSerializer(serializers.ModelSerializer):
 
 class TransitionSerializer(serializers.Serializer):
     note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+
+
+class CourierPositionSerializer(serializers.Serializer):
+    location = LocationField()
+    updated_at = serializers.DateTimeField()
+
+
+class RouteSerializer(serializers.Serializer):
+    distance_m = serializers.IntegerField()
+    duration_s = serializers.IntegerField()
+    coordinates = serializers.ListField(
+        child=serializers.ListField(child=serializers.FloatField()),
+        help_text="Pares [longitud, latitud].",
+    )
+    estimated = serializers.BooleanField()

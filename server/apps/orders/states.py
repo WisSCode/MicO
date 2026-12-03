@@ -57,10 +57,12 @@ ACTION_BY_STATUS: dict[str, str] = {
 }
 
 
-def allowed_actions(*, status: str, role: str, has_courier: bool) -> list[str]:
+def allowed_actions(*, status: str, role: str, has_courier: bool, paid: bool) -> list[str]:
     """Acciones disponibles para un rol sobre un pedido que ya puede ver."""
     return [
         ACTION_BY_STATUS[target]
         for target, roles in TRANSITIONS.get(status, {}).items()
-        if role in roles and (target != S.ON_THE_WAY or has_courier)
+        if role in roles
+        and (target != S.ON_THE_WAY or has_courier)
+        and (target != S.ACCEPTED or paid)
     ]

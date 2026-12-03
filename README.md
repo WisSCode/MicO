@@ -6,8 +6,9 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 > **Estado:** refactor en curso. El código nuevo vive en `server/` y `web/`. El código
 > anterior (`Backend/` y `Frontend/`) se conserva como referencia hasta terminar la
 > migración y luego se elimina. Avance: Fase 0 (infraestructura y tooling), Fase 1
-> (dominio del backend) y Fase 2 (API HTTP segura) completadas; sigue la Fase 3 (tiempo real
-> e integraciones). La web nueva todavía no consume la API (Fase 4).
+> (dominio del backend), Fase 2 (API HTTP segura) y Fase 3 (tiempo real e integraciones)
+> completadas; sigue la Fase 4 (diseño y base del frontend). La web nueva todavía no consume
+> la API.
 
 ## Contenido
 
@@ -16,9 +17,10 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 3. [Guía de Docker Compose](#guía-de-docker-compose-postgres--postgis--redis)
 4. [Backend: modelo de dominio](#backend-modelo-de-dominio-fase-1)
 5. [API HTTP](#api-http-fase-2)
-6. [Mapas](#mapas)
-7. [Calidad automática y CI](#calidad-automática-y-ci)
-8. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
+6. [Tiempo real, tareas, rutas y pagos](#tiempo-real-tareas-rutas-y-pagos-fase-3)
+7. [Mapas](#mapas)
+8. [Calidad automática y CI](#calidad-automática-y-ci)
+9. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
 
 ## Estructura
 
@@ -75,7 +77,7 @@ cp .env.example .env
 # 2) Construir las imágenes y levantar todo
 docker compose up -d --build
 
-# 3) Verificar que los 4 servicios estén sanos
+# 3) Verificar que los 6 servicios estén arriba
 docker compose ps
 
 # 4) Comprobar la API (debe mostrar postgis, database y redis en "ok")
@@ -101,8 +103,10 @@ Direcciones disponibles:
 | Servicio | Imagen                       | Función                                                             |
 | -------- | ---------------------------- | ------------------------------------------------------------------- |
 | `db`     | `postgis/postgis:17-3.5`     | PostgreSQL 17 con la extensión PostGIS 3.5 (consultas geoespaciales) |
-| `redis`  | `redis:7-alpine`             | Caché ahora; Channels (WebSockets) y Celery en la Fase 3            |
+| `redis`  | `redis:7-alpine`             | Caché, sesiones revocadas, canales WebSocket y cola de Celery       |
 | `server` | build de `server/Dockerfile` | Django (con GDAL/GEOS/PROJ instalados). Aplica migraciones al iniciar |
+| `worker` | la imagen de `server`        | Celery: envía correos y ejecuta las tareas                          |
+| `beat`   | la imagen de `server`        | Celery beat: lanza las tareas programadas                           |
 | `web`    | `node:24-alpine`             | Servidor de desarrollo de Vite con recarga en caliente              |
 
 Los datos persisten en volúmenes con nombre (`pgdata`, `redisdata`), así que sobreviven a
@@ -115,6 +119,8 @@ Los datos persisten en volúmenes con nombre (`pgdata`, `redisdata`), así que s
 ```bash
 docker compose up -d --build
 docker compose logs -f server        # ver logs
+docker compose logs -f worker        # correos y tareas
+docker compose restart worker beat   # tras cambiar código de tareas (no recargan solos)
 ```
 
 **B. Solo infraestructura en Docker, código en tu máquina:**
@@ -122,9 +128,13 @@ docker compose logs -f server        # ver logs
 ```bash
 docker compose up -d db redis
 cd server && uv sync && uv run python manage.py runserver   # requiere GDAL local
+cd server && uv run celery -A config worker --loglevel=info  # en Windows añade --pool=solo
+cd server && uv run celery -A config beat --loglevel=info
 cd web && npm install && npm run dev
 ```
 
+> Para el modo B define `DJANGO_SETTINGS_MODULE=config.settings.dev` en `.env`.
+>
 > En Windows, GeoDjango necesita las librerías GDAL/GEOS instaladas localmente (OSGeo4W).
 > Por eso en Windows se recomienda el modo A y ejecutar los comandos del servidor con
 > `docker compose exec server ...`. El frontend sí funciona sin problema fuera de Docker.
@@ -186,7 +196,7 @@ reales) y el build del frontend.
 
 El `docker-compose.yml` actual es **solo para desarrollo** (código montado como volumen,
 `runserver`, puertos expuestos). Para producción se usará el mismo `server/Dockerfile`
-con `config.settings.prod` y gunicorn, Postgres y Redis gestionados, y la web compilada
+con `config.settings.prod` y Daphne (HTTP y WebSockets), Postgres y Redis gestionados, y la web compilada
 (`npm run build`) servida como estáticos.
 
 ## Backend: modelo de dominio (Fase 1)
@@ -305,6 +315,7 @@ Verificación de la configuración de producción:
 
 ```bash
 docker compose run --rm -e ALLOWED_HOSTS=api.ejemplo.com -e SECRET_KEY=<clave-larga-aleatoria> \
+  -e EMAIL_URL=smtp+tls://usuario:clave@smtp.ejemplo.com:587 \
   server python manage.py check --deploy --settings=config.settings.prod
 ```
 
@@ -345,6 +356,9 @@ curl -b cookies.txt -X POST http://localhost:8000/api/v1/auth/logout/
 | Cliente | `cart/`, `cart/items/`, `cart/items/{id}/` | Carrito |
 | Cliente | `POST checkout/` | Convierte el carrito en pedidos |
 | Según rol | `GET orders/`, `orders/{id}/` | Pedidos propios. `?status=`, `active`, `merchant` |
+| Según rol | `GET orders/{id}/route/`, `courier-location/` | Ruta y posición de un pedido en curso |
+| Autenticado | `POST realtime/ticket/` | Ticket para abrir el WebSocket |
+| Cliente | `GET payments/{checkout}/`, `POST payments/{checkout}/simulate/` | Estado del pago y pago simulado |
 | Según rol | `POST orders/{id}/accept/`, `prepare/`, `ready/`, `pick-up/`, `deliver/`, `cancel/` | Cambios de estado (con `note` opcional) |
 | Comercio | `merchant/stores/` (crear, ver, editar) y `PUT merchant/stores/{id}/hours/` | Sus comercios y horarios |
 | Comercio | `merchant/categories/`, `products/`, `option-groups/`, `options/` | Su catálogo (CRUD) |
@@ -389,8 +403,8 @@ incluye `allowed_actions` con las que el usuario actual puede ejecutar.
 - **Privacidad:** antes de tomar un pedido el repartidor no ve datos del cliente, y ningún
   endpoint expone las ubicaciones de los repartidores.
 
-Los tokens revocados o vencidos se acumulan en la base; se limpian con
-`docker compose exec server python manage.py flushexpiredtokens` (se programará en la Fase 3).
+Los tokens vencidos y los registros sin confirmar se limpian a diario con una tarea
+[programada](#tareas-en-segundo-plano).
 
 ### Alta de comercios y repartidores
 
@@ -402,7 +416,7 @@ un solo uso; registrarse de nuevo con un correo sin confirmar reemplaza el regis
 Hasta confirmarla, el login responde igual que con una clave errónea.
 
 En desarrollo (`EMAIL_URL=consolemail://`) el correo se imprime en
-`docker compose logs server`; copia de ahí `uid` y `token`. La página
+`docker compose logs worker`; copia de ahí `uid` y `token`. La página
 `/verificar-correo` del enlace llegará con la web (Fase 4).
 
 El registro público admite los roles `customer`, `merchant` y `courier` (nunca `admin`).
@@ -431,6 +445,81 @@ Variables (todas opcionales, con su valor por defecto en `.env.example`):
 | `NUM_PROXIES` | Proxies de confianza delante de la app |
 | `LOG_LEVEL`, `LOG_JSON` | Nivel y formato de los logs |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` | Reporte de errores y trazas |
+
+## Tiempo real, tareas, rutas y pagos (Fase 3)
+
+### WebSocket
+
+1. Pide un ticket con tu access token: `POST /api/v1/realtime/ticket/`.
+2. Antes de 30 segundos abre `ws://localhost:8000/ws/events/?ticket=<ticket>`.
+
+El ticket sirve una sola vez (el access token nunca va en la URL), y solo se aceptan
+conexiones cuyo `Origin` esté en `CORS_ALLOWED_ORIGINS`. El servidor decide qué recibe cada
+usuario; no hay suscripciones que pedir:
+
+| Evento | Quién lo recibe | Datos |
+| --- | --- | --- |
+| `order.updated` | Cliente, comercio y repartidor asignado | `order_id`, `status` |
+| `order.available` | Repartidores disponibles cerca de un pedido listo | `order_id` |
+| `courier.location` | El comercio mientras el repartidor va a recoger; el cliente cuando va en camino | `order_id`, `location`, `at` |
+
+Los eventos solo avisan: los datos completos se vuelven a pedir a la API. El repartidor envía
+su posición por el mismo socket (como máximo una cada 2 s) o con `PUT courier/location/`:
+
+```json
+{"type": "location.update", "latitude": 8.98, "longitude": -79.52}
+```
+
+Tras cerrar sesión el socket deja de entregar eventos y se cierra con el código `4401`, el
+mismo que se usa si el ticket no es válido. Para probarlo desde la consola del navegador en
+http://localhost:5173:
+
+```js
+const api = "http://localhost:8000/api/v1";
+const post = (path, body, token) =>
+  fetch(api + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+const { access } = await post("/auth/login/", { email: "cliente@mico.test", password: "mico-demo-123" });
+const { ticket } = await post("/realtime/ticket/", {}, access);
+new WebSocket(`ws://localhost:8000/ws/events/?ticket=${ticket}`).onmessage = (e) => alert(e.data);
+```
+
+### Tareas en segundo plano
+
+| Tarea | Cuándo | Qué hace |
+| --- | --- | --- |
+| `send_email` | Al registrarse | Envía el correo (reintenta si el SMTP falla) |
+| `expire_pending_orders` | Cada minuto | Cancela pedidos sin aceptar tras `ORDER_PENDING_TIMEOUT_MINUTES` (15) |
+| `cleanup_accounts` | Cada día | Borra tokens vencidos y registros sin confirmar de más de 3 días |
+
+Debe haber **un solo** proceso `beat`; los `worker` pueden ser varios.
+
+### Rutas
+
+`orders/{id}/route/` devuelve distancia, duración y la línea en orden `[longitud, latitud]`.
+Los extremos los fija el servidor según el estado del pedido, así que no es un proxy abierto.
+`ROUTING_URL` apunta a un servicio compatible con la API de [OSRM](https://project-osrm.org/)
+(propio o contratado; no uses el servidor de demostración público en producción). A ese
+servicio solo viajan coordenadas y la respuesta se guarda 60 s. Si la variable está vacía o el
+servicio falla, se responde una línea recta con `"estimated": true`.
+
+### Pagos
+
+Cada compra tiene un `Payment` (`apps/payments`), que nunca guarda datos de tarjetas.
+
+- **Efectivo:** queda pendiente y se marca como pagado cuando se entregan sus pedidos.
+- **Tarjeta y Yappy:** **todavía no hay pasarela real.** Con `PAYMENTS_SIMULATED=True` (solo
+  desarrollo; producción lo ignora) se usa un proveedor simulado y el cliente decide el
+  resultado con `POST payments/{checkout}/simulate/` y `{"succeeded": true}`. Sin la
+  simulación, el checkout rechaza esos métodos.
+- El comercio no puede aceptar un pedido en línea sin pago confirmado. Un pago rechazado
+  cancela los pedidos, y cancelar un pedido ya pagado reembolsa su parte.
+
+Una pasarela real se añade implementando `PaymentProvider` en `apps/payments/providers.py`,
+junto con su webhook firmado.
 
 ## Mapas
 
@@ -534,13 +623,6 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 - **Rol:** dependencia de los modelos `Merchant`, `Product` y `User`.
 - **Reemplaza a:** la misma dependencia ya usada en el código anterior (`pillow==11.3.0`), ahora en la versión 13.
 
-#### Gunicorn ✅
-- **Qué es:** servidor HTTP de aplicaciones Python (WSGI).
-- **Función general:** el servidor de desarrollo de Django (`runserver`) no es apto para producción; Gunicorn gestiona múltiples procesos trabajadores.
-- **Aporte a MicO:** es el proceso con el que arranca la imagen Docker. En la Fase 3 se complementa con Uvicorn/Daphne para ASGI (WebSockets).
-- **Rol:** `CMD` del `server/Dockerfile`.
-- **Reemplaza a:** ejecutar `runserver` también en despliegue.
-
 #### PostgreSQL 17 ✅
 - **Qué es:** base de datos relacional de código abierto, con transacciones ACID y tipos avanzados.
 - **Función general:** almacenamiento persistente y consistente de los datos de la aplicación.
@@ -555,23 +637,25 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 - **Rol:** motor `django.contrib.gis.db.backends.postgis`. Verificado: `/api/v1/health/` devuelve `postgis 3.5`. Requiere GDAL/GEOS/PROJ, ya instalados en la imagen Docker.
 - **Reemplaza a:** pares de columnas `Decimal` de latitud/longitud sin índice ni operaciones geográficas.
 
-#### Redis 7 ✅ (caché) / ⏳ Fase 3 (Channels y Celery)
+#### Redis 7 ✅
 - **Qué es:** almacén de datos en memoria, clave-valor, con estructuras como listas, conjuntos y pub/sub.
 - **Función general:** caché ultrarrápida, colas de mensajes y comunicación entre procesos.
-- **Aporte a MicO:** hoy es la caché. En la Fase 3 será el "bus" de Django Channels (para que un pedido nuevo llegue al instante a la pantalla de la empresa) y el *broker* de Celery.
-- **Rol:** servicio `redis`; `CACHES` apunta a él.
-- **Reemplaza a:** nada existente; sustituirá al *polling* (`setInterval` cada 30 s en `OrderPage` y en el repartidor).
+- **Aporte a MicO:** caché, registro de sesiones cerradas, "bus" de Django Channels (un pedido nuevo llega al instante) y *broker* de Celery.
+- **Rol:** servicio `redis`, configurado con `REDIS_URL`.
+- **Reemplaza a:** nada existente; permite sustituir el *polling* (`setInterval` cada 30 s) del código anterior.
 
-#### Django Channels + Daphne/Uvicorn ⏳ Fase 3
-- **Qué es:** extensión de Django para WebSockets y protocolos de larga duración sobre ASGI.
+#### Django Channels + channels-redis + Daphne ✅
+- **Qué es:** extensión de Django para WebSockets sobre ASGI; channels-redis comunica los procesos y Daphne es el servidor ASGI.
 - **Función general:** comunicación bidireccional en tiempo real entre servidor y navegador.
-- **Aporte a MicO:** el cliente verá avanzar su pedido y el pin del repartidor sin recargar; la empresa recibe pedidos al instante. Elimina carga innecesaria: hoy cada cliente consulta al servidor cada 30 s aunque no haya cambios.
+- **Aporte a MicO:** pedidos, estados y posición del repartidor llegan sin recargar ni consultar cada 30 s.
+- **Rol:** `config/asgi.py` y `apps/realtime/`. Daphne sirve HTTP y WebSockets (`CMD` de la imagen; en desarrollo lo usa `runserver`).
 - **Reemplaza a:** `setInterval` + `axios.get` repetidos.
 
-#### Celery ⏳ Fase 3
+#### Celery ✅
 - **Qué es:** sistema de colas de tareas asíncronas para Python.
 - **Función general:** ejecutar trabajo pesado o diferido fuera del ciclo de la petición web.
-- **Aporte a MicO:** enviar correos, expirar pedidos que nadie aceptó, calcular ventas agregadas, procesar webhooks de pago. Mantiene las respuestas de la API rápidas.
+- **Aporte a MicO:** envía los correos fuera de la petición, caduca pedidos que nadie aceptó y limpia datos vencidos.
+- **Rol:** `config/celery.py`, `apps/*/tasks.py` y los servicios `worker` y `beat`.
 - **Reemplaza a:** hacer todo dentro de la vista (bloqueando al usuario) o no hacerlo.
 
 #### djangorestframework-simplejwt (configuración reforzada) ✅
@@ -653,7 +737,7 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 - **Qué es:** Docker empaqueta una aplicación con todo su entorno en un contenedor; Compose define y orquesta varios contenedores en un archivo.
 - **Función general:** entornos idénticos en cualquier máquina; "funciona en mi PC" deja de ser un problema.
 - **Aporte a MicO:** un `docker compose up` levanta PostGIS, Redis, la API y la web. Resuelve el punto más doloroso de GeoDjango: instalar GDAL/GEOS/PROJ en Windows. Una persona nueva puede ejecutar el proyecto sin instalar nada más. La misma imagen servirá en producción.
-- **Rol:** `docker-compose.yml` (4 servicios con *healthchecks* y volúmenes persistentes) y `server/Dockerfile` (usuario sin privilegios, capas cacheables).
+- **Rol:** `docker-compose.yml` (6 servicios, con volúmenes persistentes y *healthchecks* en la base y Redis) y `server/Dockerfile` (usuario sin privilegios, capas cacheables).
 - **Reemplaza a:** instrucciones manuales de instalación (el README anterior) y a SQLite local.
 
 ---
@@ -742,7 +826,7 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 - **Función general:** mostrar mapas interactivos, marcadores y rutas en el navegador.
 - **Aporte a MicO:** se eliminó la dependencia de MapTiler y su clave. Un único módulo (`Frontend/src/utils/mapStyle.js`, y en la web nueva uno equivalente) define el estilo, así que cambiar de proveedor es cambiar una línea. Sin cuotas ni claves que rotar. La atribución a OpenStreetMap es obligatoria por licencia y se mantiene visible.
 - **Reemplaza a:** MapTiler (`api.maptiler.com`) con clave en el código fuente.
-- **Pendiente (Fase 3):** el cálculo de rutas todavía usa el servidor demo público de OSRM, no apto para producción. Se moverá a un proveedor propio detrás de un proxy del backend.
+- **Rutas:** el backend nuevo las calcula detrás de la API ([Rutas](#rutas)). El `Frontend/` anterior aún llama al servidor demo público de OSRM hasta que se elimine.
 
 ---
 
@@ -754,8 +838,8 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 | API | Django 6.1 · DRF · drf-spectacular · django-filter · django-cors-headers | ✅ |
 | Config | django-environ | ✅ |
 | Datos | PostgreSQL 17 · PostGIS 3.5 · psycopg 3 | ✅ |
-| Caché | Redis 7 | ✅ |
-| Tiempo real y tareas | Channels · Celery | ⏳ Fase 3 |
+| Caché, canales y colas | Redis 7 | ✅ |
+| Tiempo real y tareas | Channels · Daphne · Celery | ✅ |
 | Auth reforzada | simplejwt con cookie httpOnly | ✅ |
 | Observabilidad | structlog · Sentry | ✅ |
 | Paquetes y calidad (py) | uv · ruff · mypy · pytest · factory-boy | ✅ |

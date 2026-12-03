@@ -21,6 +21,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/", include("apps.cart.urls")),
     path("api/v1/", include("apps.orders.urls")),
     path("api/v1/", include("apps.delivery.urls")),
+    path("api/v1/", include("apps.realtime.urls")),
+    path("api/v1/", include("apps.payments.urls")),
 ]
 
 # Errores fuera de DRF también responden en formato problem+json
