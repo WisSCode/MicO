@@ -8,7 +8,7 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 > migración y luego se elimina. Avance: Fase 0 (infraestructura y tooling), Fase 1
 > (dominio del backend), Fase 2 (API HTTP segura), Fase 3 (tiempo real e integraciones) y
 > Fase 4 (diseño y base del frontend) completadas; en curso la Fase 5 (funciones de cada
-> sección): ya está el recorrido de compra del cliente.
+> sección): ya están la compra del cliente y los paneles de comercio y repartidor.
 
 ## Contenido
 
@@ -543,8 +543,8 @@ http://localhost:5173 con una de esas cuentas.
 | `/cliente/comercios/{slug}` | Cliente | Menú por categorías; extras, notas y cantidad de cada plato |
 | `/cliente/carrito` | Cliente | Cantidades, dirección, forma de pago y confirmación |
 | `/cliente/pedidos/{id}` | Cliente | Seguimiento por pasos, detalle, cancelación y pago de prueba |
-| `/comercio` | Comercio | Sus comercios y estado de aprobación |
-| `/repartidor` | Repartidor | Aprobación y disponibilidad |
+| `/comercio` | Comercio | Abrir o pausar sus locales y tablero de pedidos en curso (aceptar, preparar, listo, cancelar) |
+| `/repartidor` | Repartidor | Conectarse, ver pedidos cercanos, tomarlos, marcar recogida y entrega |
 | `/{rol}/pedidos`, `/{rol}/perfil` | Cada rol | Lista de pedidos; datos y cierre de sesión |
 
 Las cuentas `admin` solo ven un aviso: se administran en `/admin/` del servidor.
@@ -557,8 +557,23 @@ comercios visible. El seguimiento consulta el pedido cada 10 s; los avisos por W
 no están conectados en la web. La primera dirección se crea desde el carrito con la ubicación
 del navegador.
 
-Pendiente de la Fase 5: gestión de menú del comercio, flujo del repartidor, mapas, tiempo
-real, edición de perfil y direcciones, recuperación de contraseña, reseñas y cupones.
+Los paneles consultan los pedidos cada 10 s. Mientras el repartidor está conectado, la web
+envía su ubicación cada 30 s; «Ver en el mapa» abre OpenStreetMap en otra pestaña.
+
+### Probar el ciclo de un pedido
+
+Usa una ventana (o perfil) del navegador por cuenta, porque comparten la cookie de sesión.
+
+1. `cliente@mico.test`: agrega un plato y confirma el pedido en efectivo.
+2. `pizzeria@mico.test` o `burger@mico.test`: acepta, prepara y marca listo.
+3. `repartidor@mico.test`: conéctate, toma el pedido, marca recogida y entrega.
+
+Los pedidos solo se ofrecen cerca del repartidor. Si no estás en Ciudad de Panamá, simula la
+ubicación `8.977, -79.529` en las herramientas del navegador (en Chrome y Edge, panel
+*Sensors*).
+
+Pendiente de la Fase 5: gestión del menú, mapas dentro de la web, tiempo real, edición de
+perfil y direcciones, recuperación de contraseña, reseñas, cupones y ventas del comercio.
 
 ### Organización de `web/src`
 
