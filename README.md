@@ -6,9 +6,9 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 > **Estado:** refactor en curso. El código nuevo vive en `server/` y `web/`. El código
 > anterior (`Backend/` y `Frontend/`) se conserva como referencia hasta terminar la
 > migración y luego se elimina. Avance: Fase 0 (infraestructura y tooling), Fase 1
-> (dominio del backend), Fase 2 (API HTTP segura) y Fase 3 (tiempo real e integraciones)
-> completadas; sigue la Fase 4 (diseño y base del frontend). La web nueva todavía no consume
-> la API.
+> (dominio del backend), Fase 2 (API HTTP segura), Fase 3 (tiempo real e integraciones) y
+> Fase 4 (diseño y base del frontend) completadas; en curso la Fase 5 (funciones de cada
+> sección): ya está el recorrido de compra del cliente.
 
 ## Contenido
 
@@ -18,9 +18,10 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 4. [Backend: modelo de dominio](#backend-modelo-de-dominio-fase-1)
 5. [API HTTP](#api-http-fase-2)
 6. [Tiempo real, tareas, rutas y pagos](#tiempo-real-tareas-rutas-y-pagos-fase-3)
-7. [Mapas](#mapas)
-8. [Calidad automática y CI](#calidad-automática-y-ci)
-9. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
+7. [Web: diseño, navegación y datos](#web-diseño-navegación-y-datos-fase-4)
+8. [Mapas](#mapas)
+9. [Calidad automática y CI](#calidad-automática-y-ci)
+10. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
 
 ## Estructura
 
@@ -130,7 +131,7 @@ docker compose up -d db redis
 cd server && uv sync && uv run python manage.py runserver   # requiere GDAL local
 cd server && uv run celery -A config worker --loglevel=info  # en Windows añade --pool=solo
 cd server && uv run celery -A config beat --loglevel=info
-cd web && npm install && npm run dev
+cd web && npm install && npm run dev        # Node 24 (mínimo 22)
 ```
 
 > Para el modo B define `DJANGO_SETTINGS_MODULE=config.settings.dev` en `.env`.
@@ -152,6 +153,8 @@ docker compose exec server mypy                   # tipos (modo estricto, apps/ 
 
 # Web (fuera de Docker)
 cd web
+npm install
+npm run api:generate                              # cliente de la API (ver sección Web)
 npm run lint && npm run typecheck && npm test && npm run build
 
 # Base de datos
@@ -177,7 +180,7 @@ uv run pre-commit run --all-files
 Cada `git commit` ejecuta: limpieza de espacios y finales de línea, detección de claves
 privadas y secretos (gitleaks), ruff (lint + formato) y ESLint/Prettier del frontend.
 En GitHub, `.github/workflows/ci.yml` repite todo en cada push a `main` y en cada PR, e
-incluye mypy, la validación del esquema OpenAPI, pytest (contra un PostGIS y un Redis
+incluye mypy, la validación del esquema OpenAPI (y que `web/openapi.yaml` esté al día), pytest (contra un PostGIS y un Redis
 reales) y el build del frontend.
 
 ### 7. Solución de problemas
@@ -191,6 +194,8 @@ reales) y el build del frontend.
 | Cambié la clave de Postgres y ya no conecta          | El volumen conserva la clave vieja. Usa `docker compose down -v` (borra datos).  |
 | `OSError: GDAL library not found` fuera de Docker    | Ejecuta los comandos del servidor dentro del contenedor (modo A).                |
 | Cambios del frontend no aparecen (Windows)           | Reinicia `web`: `docker compose restart web`.                                    |
+| La web no encuentra un paquete tras `git pull`       | `docker compose restart web` vuelve a instalar las dependencias.                 |
+| El editor no encuentra `@/api/generated/...`         | Falta generar el cliente: `cd web && npm run api:generate`.                      |
 
 ### 8. Hacia producción (Fase 7)
 
@@ -416,8 +421,9 @@ un solo uso; registrarse de nuevo con un correo sin confirmar reemplaza el regis
 Hasta confirmarla, el login responde igual que con una clave errónea.
 
 En desarrollo (`EMAIL_URL=consolemail://`) el correo se imprime en
-`docker compose logs worker`; copia de ahí `uid` y `token`. La página
-`/verificar-correo` del enlace llegará con la web (Fase 4).
+`docker compose logs worker`. Allí el enlace sale codificado para correo (`=3D`, líneas
+cortadas), así que no lo copies: usa las líneas `uid:` y `token:` y abre
+`http://localhost:5173/verificar-correo?uid=<uid>&token=<token>`.
 
 El registro público admite los roles `customer`, `merchant` y `courier` (nunca `admin`).
 Un repartidor queda **pendiente de aprobación**; un comerciante crea su comercio, que también
@@ -520,6 +526,82 @@ Cada compra tiene un `Payment` (`apps/payments`), que nunca guarda datos de tarj
 
 Una pasarela real se añade implementando `PaymentProvider` en `apps/payments/providers.py`,
 junto con su webhook firmado.
+
+## Web: diseño, navegación y datos (Fase 4)
+
+Con el stack arriba y los [datos de demostración](#datos-de-demostración) cargados, entra en
+http://localhost:5173 con una de esas cuentas.
+
+### Pantallas
+
+| Ruta | Quién | Contenido |
+| --- | --- | --- |
+| `/` | Todos | Redirige al login o al inicio del rol |
+| `/login`, `/registro` | Sin sesión | Acceso y alta (cliente, comercio o repartidor) |
+| `/verificar-correo` | Enlace del correo | Confirma la cuenta y abre la sesión |
+| `/cliente` | Cliente | Portada: pedido en curso, platos destacados, comercios con búsqueda, filtros y orden |
+| `/cliente/comercios/{slug}` | Cliente | Menú por categorías; extras, notas y cantidad de cada plato |
+| `/cliente/carrito` | Cliente | Cantidades, dirección, forma de pago y confirmación |
+| `/cliente/pedidos/{id}` | Cliente | Seguimiento por pasos, detalle, cancelación y pago de prueba |
+| `/comercio` | Comercio | Sus comercios y estado de aprobación |
+| `/repartidor` | Repartidor | Aprobación y disponibilidad |
+| `/{rol}/pedidos`, `/{rol}/perfil` | Cada rol | Lista de pedidos; datos y cierre de sesión |
+
+Las cuentas `admin` solo ven un aviso: se administran en `/admin/` del servidor.
+
+La portada solo muestra datos que existen en la API. La distancia es en línea recta desde la
+dirección principal (la cobertura la decide el servidor) y los platos o comercios sin foto
+usan una ilustración elegida por su nombre (`web/src/lib/food.ts`). Los platos destacados y
+precios «desde» salen de los primeros 100 productos, y los filtros actúan sobre la página de
+comercios visible. El seguimiento consulta el pedido cada 10 s; los avisos por WebSocket aún
+no están conectados en la web. La primera dirección se crea desde el carrito con la ubicación
+del navegador.
+
+Pendiente de la Fase 5: gestión de menú del comercio, flujo del repartidor, mapas, tiempo
+real, edición de perfil y direcciones, recuperación de contraseña, reseñas y cupones.
+
+### Organización de `web/src`
+
+```
+api/          cliente HTTP (http.ts), errores y código generado (generated/, no versionado)
+session/      estado de sesión y su recuperación o cierre
+assets/       imágenes
+routes/       mapa de rutas, guardas por rol y páginas de error
+components/   estructura común (AppShell), portada, logo y componentes base (ui/)
+lib/          formato, distancias y horarios
+features/     pantallas por área: auth, customer, cart, merchant, courier, orders, profile
+```
+
+### Diseño
+
+Los *tokens* (colores, radios, sombra, tipografía Inter) viven en `web/src/index.css`; los
+componentes usan esos nombres, nunca colores sueltos. Tema claro y cálido, navegación inferior
+en móvil y superior en pantallas grandes. La foto de portada es
+`web/src/assets/hero.avif` y se muestra con `components/Hero.tsx`; el logo es `components/Logo.tsx`. Los componentes base siguen el patrón de shadcn/ui
+(código propio del proyecto, con `class-variance-authority` y `tailwind-merge`).
+
+### Contrato con la API
+
+`web/openapi.yaml` es el esquema de la API y se versiona. Orval genera a partir de él
+`web/src/api/generated/`, que no se versiona: los comandos `dev`, `build`, `lint`,
+`typecheck` y `test` lo regeneran solos. Tras cambiar la API, actualiza el esquema desde la
+raíz del repo (el CI falla si queda desfasado):
+
+```bash
+docker compose exec -T server python manage.py spectacular --validate --fail-on-warn --file openapi.tmp.yaml
+mv server/openapi.tmp.yaml web/openapi.yaml   # en PowerShell: Move-Item -Force
+```
+
+### Sesión en el navegador
+
+- El access token vive solo en memoria; el refresh token es una cookie `HttpOnly` que el
+  código no puede leer. Al recargar, la sesión se recupera con `auth/refresh/`.
+- Cuando el access token vence se renueva una sola vez aunque haya varias peticiones o
+  pestañas (el refresh token rota en cada uso) y la petición se repite.
+- Al cambiar de usuario se vacía la caché de datos.
+- Las guardas de rutas solo ordenan la navegación: los permisos los impone el servidor.
+
+La URL de la API se configura con `VITE_API_URL` (`.env.example`).
 
 ## Mapas
 
@@ -762,10 +844,10 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 - **Aporte a MicO:** se mantiene como pediste. El cambio es de organización: componentes pequeños por *feature* en lugar de páginas de 1342 líneas.
 - **Reemplaza a:** el mismo React usado con páginas monolíticas y estilos en línea (84 `style={{}}` solo en una página).
 
-#### Tailwind CSS 4 ✅ + shadcn/ui (Radix) ⏳ Fase 4
-- **Qué son:** Tailwind es un framework CSS de utilidades basado en *design tokens*; shadcn/ui es una colección de componentes accesibles (sobre Radix UI) que se copian al proyecto y se adaptan.
+#### Tailwind CSS 4 ✅ + componentes estilo shadcn/ui ✅
+- **Qué son:** Tailwind es un framework CSS de utilidades basado en *design tokens*; shadcn/ui es un patrón de componentes accesibles que viven como código del proyecto. Aquí se usan `class-variance-authority`, `clsx`, `tailwind-merge`, `@radix-ui/react-slot`, los iconos de `lucide-react` y la fuente Inter (`@fontsource-variable/inter`, servida por la propia web).
 - **Función general:** construir interfaces consistentes rápido, sin CSS global que crece sin control.
-- **Aporte a MicO:** la UI actual no tiene canon: `main.css` de 1683 líneas, CSS por página y estilos en línea. Con tokens (colores, espaciado, radios, sombras) en un solo lugar, cambiar la marca (naranja a azul, por ejemplo) es editar una variable. Radix aporta accesibilidad (foco, teclado, ARIA) de serie.
+- **Aporte a MicO:** la UI actual no tiene canon: `main.css` de 1683 líneas, CSS por página y estilos en línea. Con tokens (colores, espaciado, radios, sombras) en un solo lugar, cambiar la marca (naranja a azul, por ejemplo) es editar una variable. Los campos enlazan etiqueta, ayuda y error para lectores de pantalla.
 - **Reemplaza a:** `main.css` global, hojas por página y `style={{}}`.
 
 #### ESLint 9 + typescript-eslint + react-hooks + jsx-a11y ✅
@@ -784,34 +866,34 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 #### Vitest + Testing Library + jsdom ✅ / Playwright ⏳ Fase 6 / MSW ⏳ Fase 6
 - **Qué son:** Vitest es el runner de pruebas nativo de Vite; Testing Library prueba componentes como los usa una persona (por rol y texto); jsdom simula un navegador; MSW simula la API de red; Playwright automatiza un navegador real para pruebas de extremo a extremo.
 - **Función general:** red de seguridad contra regresiones en el frontend.
-- **Aporte a MicO:** Vitest y Testing Library ya corren con una prueba de humo. En la Fase 6, Playwright cubrirá los tres flujos críticos: cliente compra, empresa acepta, repartidor entrega.
+- **Aporte a MicO:** Vitest y Testing Library cubren navegación por rol, login, registro, verificación y renovación de la sesión (con `fetch` simulado hasta incorporar MSW). En la Fase 6, Playwright cubrirá los tres flujos críticos: cliente compra, empresa acepta, repartidor entrega.
 - **Reemplaza a:** ninguna prueba en el frontend anterior.
 
-#### React Router 7 (rutas lazy y layouts por rol) ⏳ Fase 4
+#### React Router 8 ✅
 - **Qué es:** enrutador de React.
 - **Función general:** asocia URLs con pantallas y datos.
-- **Aporte a MicO:** reemplaza `RoleBasedRoute`, `RoleRedirect` y `PrivateRoute` (tres componentes que se pisan) por *layouts* por rol (`/merchant/*`, `/courier/*`) con guardas en los *loaders*. Corrige el choque de rutas `/:empresaNombre/...`.
+- **Aporte a MicO:** reemplaza `RoleBasedRoute`, `RoleRedirect` y `PrivateRoute` (tres componentes que se pisan) por *layouts* por rol (`/cliente`, `/comercio`, `/repartidor`) con guardas de ruta. Login y registro se cargan bajo demanda. Corrige el choque de rutas `/:empresaNombre/...`.
 - **Reemplaza a:** la navegación actual basada en `localStorage` y `useEffect`.
 
-#### TanStack Query ⏳ Fase 4
+#### TanStack Query ✅
 - **Qué es:** librería de manejo de estado del servidor (caché, reintentos, invalidación).
 - **Función general:** sincroniza datos remotos con la UI sin escribir `useEffect` + `useState` a mano.
-- **Aporte a MicO:** carga, error, caché y actualización optimista (carrito) resueltos de forma uniforme.
+- **Aporte a MicO:** carga, error, reintento y caché resueltos de forma uniforme.
 - **Reemplaza a:** `axios.get` dentro de `useEffect`, repetido en cada página, con URLs `localhost:8000` escritas en unos 15 lugares.
 
-#### Zustand ⏳ Fase 4
+#### Zustand ✅
 - **Qué es:** librería mínima de estado global del cliente.
 - **Función general:** compartir estado de UI (menú abierto, sesión) entre componentes.
 - **Aporte a MicO:** estado explícito y tipado en lugar de leer `localStorage` en 36 sitios.
 - **Reemplaza a:** `UserContext` y el acceso directo a `localStorage`.
 
-#### react-hook-form + zod ⏳ Fase 4
+#### react-hook-form + zod ✅
 - **Qué es:** react-hook-form gestiona formularios; zod define esquemas de validación tipados.
 - **Función general:** formularios con validación coherente y poco código.
-- **Aporte a MicO:** registro por rol, direcciones y checkout con las mismas reglas de validación y mensajes consistentes.
+- **Aporte a MicO:** login y registro por rol (y en la Fase 5 direcciones y compra) con las mismas reglas de validación y mensajes consistentes.
 - **Reemplaza a:** validación manual con múltiples `useState` por formulario.
 
-#### Orval ⏳ Fase 4
+#### Orval ✅
 - **Qué es:** generador de clientes y hooks TypeScript a partir de un esquema OpenAPI.
 - **Función general:** elimina el código manual de llamadas a la API y mantiene sincronizados ambos lados.
 - **Aporte a MicO:** consume el esquema de drf-spectacular y produce hooks de TanStack Query tipados. Es la "costura" que hace creíble el objetivo de seguridad de tipos de punta a punta.
@@ -821,10 +903,10 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 
 ### E. Mapas
 
-#### MapLibre GL ✅ + OpenFreeMap ✅ (+ react-map-gl ⏳ Fase 4)
+#### MapLibre GL ✅ + OpenFreeMap ✅ (+ react-map-gl ⏳ Fase 5)
 - **Qué son:** MapLibre GL es el motor de mapas vectoriales de código abierto; OpenFreeMap sirve teselas y estilos construidos con datos de OpenStreetMap, gratis y sin clave; react-map-gl es el envoltorio de React.
 - **Función general:** mostrar mapas interactivos, marcadores y rutas en el navegador.
-- **Aporte a MicO:** se eliminó la dependencia de MapTiler y su clave. Un único módulo (`Frontend/src/utils/mapStyle.js`, y en la web nueva uno equivalente) define el estilo, así que cambiar de proveedor es cambiar una línea. Sin cuotas ni claves que rotar. La atribución a OpenStreetMap es obligatoria por licencia y se mantiene visible.
+- **Aporte a MicO:** se eliminó la dependencia de MapTiler y su clave. Un único módulo (`Frontend/src/utils/mapStyle.js`; la web nueva tendrá mapas en la Fase 5) define el estilo, así que cambiar de proveedor es cambiar una línea. Sin cuotas ni claves que rotar. La atribución a OpenStreetMap es obligatoria por licencia y se mantiene visible.
 - **Reemplaza a:** MapTiler (`api.maptiler.com`) con clave en el código fuente.
 - **Rutas:** el backend nuevo las calcula detrás de la API ([Rutas](#rutas)). El `Frontend/` anterior aún llama al servidor demo público de OSRM hasta que se elimine.
 
@@ -846,8 +928,8 @@ Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 | Git y CI | pre-commit · gitleaks · GitHub Actions | ✅ |
 | Contenedores | Docker · Compose | ✅ |
 | Build web | Vite 8 · React 19 | ✅ |
-| Estilos | Tailwind 4 | ✅ · shadcn/ui ⏳ Fase 4 |
+| Estilos | Tailwind 4 · componentes estilo shadcn/ui · lucide | ✅ |
 | Calidad web | ESLint 9 · Prettier · Vitest · Testing Library | ✅ |
-| Estado y datos web | TanStack Query · Zustand · React Router · RHF + zod · Orval | ⏳ Fase 4 |
+| Estado y datos web | TanStack Query · Zustand · React Router · RHF + zod · Orval | ✅ |
 | E2E y mocks | Playwright · MSW | ⏳ Fase 6 |
-| Mapas | MapLibre · OpenFreeMap | ✅ · react-map-gl ⏳ Fase 4 |
+| Mapas | MapLibre · OpenFreeMap | ✅ · react-map-gl ⏳ Fase 5 |

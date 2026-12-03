@@ -1,6 +1,63 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
-/* Tokens de diseño: se definirán por completo en la Fase 4 (design system). */
+/* Tokens de diseño: tema cálido (coral/naranja), fondos claros y bordes redondeados.
+   Los componentes usan estos nombres, nunca colores sueltos. */
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #fff9f4;
+  --color-surface: #ffffff;
+  --color-foreground: #2b1d16;
+  --color-muted: #6f5e55;
+  --color-border: #efdfd2;
+
+  --color-primary: #c2410c;
+  --color-primary-hover: #9a3412;
+  --color-primary-soft: #ffedd5;
+  --color-on-primary: #ffffff;
+
+  --color-success: #166534;
+  --color-success-soft: #dcfce7;
+  --color-warning: #854d0e;
+  --color-warning-soft: #fef9c3;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --animate-rise: rise 0.5s ease-out both;
+  --animate-pop: pop 0.35s ease-out;
+  --animate-float: float 4s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  @keyframes pop {
+    50% {
+      transform: scale(1.35);
+    }
+  }
+
+  @keyframes float {
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  --shadow-card: 0 1px 2px rgb(43 29 22 / 6%), 0 8px 24px -16px rgb(43 29 22 / 24%);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-primary outline-2 outline-offset-2;
+  }
 }

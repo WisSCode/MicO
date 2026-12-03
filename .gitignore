@@ -58,6 +58,8 @@ staticfiles/
 # Node / Web (web y Frontend legacy)
 # ============================================================
 node_modules/
+# Cliente de la API generado con Orval desde web/openapi.yaml
+web/src/api/generated/
 dist/
 dist-ssr/
 coverage/

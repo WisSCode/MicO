@@ -1,3 +1,5 @@
 dist
 coverage
+src/api/generated
+openapi.yaml
 package-lock.json
