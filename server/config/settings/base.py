@@ -19,6 +19,7 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=DEBUG)
 
 INSTALLED_APPS = [
+    "daphne",  # primero: hace que runserver sirva ASGI
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -32,6 +33,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "corsheaders",
     "django_filters",
+    "channels",
     # Apps del proyecto
     "apps.common",
     "apps.accounts",
@@ -41,6 +43,7 @@ INSTALLED_APPS = [
     "apps.cart",
     "apps.orders",
     "apps.delivery",
+    "apps.payments",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -58,7 +61,6 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
-WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 TEMPLATES = [
@@ -88,6 +90,28 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": env("REDIS_URL", default="redis://localhost:6379/0"),
     }
+}
+
+# --- Tiempo real (Channels) y tareas (Celery), ambos sobre Redis ---
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [REDIS_URL]},
+    }
+}
+CELERY_BROKER_URL = REDIS_URL
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False  # conserva el formato de structlog
+CELERY_BEAT_SCHEDULE = {
+    "expire-pending-orders": {
+        "task": "apps.orders.tasks.expire_pending_orders",
+        "schedule": 60.0,
+    },
+    "cleanup-accounts": {
+        "task": "apps.accounts.tasks.cleanup_accounts",
+        "schedule": 24 * 60 * 60.0,
+    },
 }
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -171,13 +195,14 @@ FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173").rstrip("/")
 SPECTACULAR_SETTINGS = {
     "TITLE": "MicO API",
     "DESCRIPTION": "API de la plataforma de delivery MicO.",
-    "VERSION": "0.2.0",
+    "VERSION": "0.3.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": "/api/v1",
     "ENUM_NAME_OVERRIDES": {
         "OrderStatusEnum": "apps.orders.states.OrderStatus",
         "ApprovalStatusEnum": "apps.common.models.ApprovalStatus",
+        "PaymentStatusEnum": "apps.payments.models.PaymentStatus",
         "PaymentMethodEnum": "apps.orders.models.PaymentMethod",
         "AvailabilityEnum": "apps.accounts.models.CourierProfile.Availability",
         "SettableAvailabilityEnum": "apps.delivery.serializers.SETTABLE_AVAILABILITY",
@@ -200,5 +225,13 @@ init_sentry(
 COURIER_LOCATION_TTL_MINUTES = 5
 # Tope de unidades por línea del carrito
 CART_MAX_LINE_QUANTITY = 50
+# Minutos que un pedido puede esperar a que el comercio lo acepte
+ORDER_PENDING_TIMEOUT_MINUTES = env.int("ORDER_PENDING_TIMEOUT_MINUTES", default=15)
+# Separación mínima entre posiciones enviadas por WebSocket
+WS_LOCATION_MIN_INTERVAL_SECONDS = 2.0
+# Servicio de rutas compatible con OSRM; vacío = estimación en línea recta
+ROUTING_URL = env("ROUTING_URL", default="").rstrip("/")
+# Tarjeta y Yappy simulados (sin cobro real). Nunca activar en producción
+PAYMENTS_SIMULATED = env.bool("PAYMENTS_SIMULATED", default=DEBUG)
 # Tamaño máximo de las imágenes subidas
 MAX_IMAGE_UPLOAD_BYTES = 2 * 1024 * 1024

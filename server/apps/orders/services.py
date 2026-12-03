@@ -3,6 +3,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.gis.db.models.functions import Distance
 from django.db import transaction
 
@@ -28,7 +29,10 @@ from apps.orders.models import (
     OrderStatusChange,
     PaymentMethod,
 )
-from apps.orders.states import TERMINAL_STATUSES, TRANSITIONS, OrderStatus
+from apps.orders.states import ACTIVE_STATUSES, TERMINAL_STATUSES, TRANSITIONS, OrderStatus
+from apps.payments import services as payments
+from apps.payments.models import Payment, PaymentStatus
+from apps.realtime import events
 
 
 def _assert_merchant_can_deliver(merchant: Merchant, address: Address) -> None:
@@ -158,6 +162,9 @@ def place_order(
     checkout.total = grand_total
     checkout.save(update_fields=["total", "updated_at"])
     cart.items.all().delete()
+    payments.start_payment(checkout_id=checkout.pk, method=payment_method, amount=grand_total)
+    for order_id in checkout.orders.values_list("pk", flat=True):
+        events.order_changed(order_id)
     return checkout
 
 
@@ -200,9 +207,24 @@ def transition_order(*, order_id: int, to_status: str, actor: User, note: str = 
         target = OrderStatus(to_status).label
         raise InvalidTransition(f"No se puede pasar de «{current}» a «{target}».")
     _assert_actor_may_transition(order, actor, allowed_roles)
+    if to_status == OrderStatus.ACCEPTED and not is_paid_or_cash(order):
+        raise Conflict("El pago de este pedido aún no está confirmado.")
     if to_status == OrderStatus.ON_THE_WAY and order.courier_id is None:
         raise Conflict("El pedido aún no tiene repartidor asignado.")
 
+    return _apply_status(order, to_status, actor=actor, note=note)
+
+
+def is_paid_or_cash(order: Order) -> bool:
+    return order.payment_method == PaymentMethod.CASH or bool(
+        Payment.objects.filter(
+            checkout_id=order.checkout_id, status=PaymentStatus.SUCCEEDED
+        ).exists()
+    )
+
+
+def _apply_status(order: Order, to_status: str, *, actor: User | None, note: str) -> Order:
+    """Guarda el cambio ya validado y sus efectos. La fila debe estar bloqueada."""
     previous = order.status
     order.status = to_status
     order.save(update_fields=["status", "updated_at"])
@@ -214,4 +236,58 @@ def transition_order(*, order_id: int, to_status: str, actor: User, note: str = 
         CourierProfile.objects.filter(pk=order.courier_id).update(
             availability=CourierProfile.Availability.AVAILABLE
         )
+    if to_status == OrderStatus.CANCELLED:
+        payments.refund(checkout_id=order.checkout_id, amount=order.total)
+    if to_status in TERMINAL_STATUSES:
+        pending = Order.objects.filter(checkout_id=order.checkout_id, status__in=ACTIVE_STATUSES)
+        delivered = Order.objects.filter(
+            checkout_id=order.checkout_id, status=OrderStatus.DELIVERED
+        )
+        if delivered.exists() and not pending.exists():
+            payments.mark_collected(checkout_id=order.checkout_id)
+    events.order_changed(order.pk)
     return order
+
+
+@transaction.atomic
+def expire_order(*, order_id: int) -> bool:
+    """Cancela un pedido que sigue pendiente (acción del sistema, sin actor)."""
+    order = (
+        Order.objects.select_for_update().filter(pk=order_id, status=OrderStatus.PENDING).first()
+    )
+    if order is None:
+        return False
+    _apply_status(order, OrderStatus.CANCELLED, actor=None, note="Caducado sin confirmar")
+    return True
+
+
+@transaction.atomic
+def settle_simulated_payment(*, customer: User, checkout_id: int, succeeded: bool) -> Payment:
+    """Resultado de un pago simulado. Si falla, se cancelan los pedidos de la compra."""
+    payment = (
+        Payment.objects.select_for_update()
+        .filter(checkout_id=checkout_id, checkout__customer=customer, provider="simulated")
+        .first()
+    )
+    if payment is None or not settings.PAYMENTS_SIMULATED:
+        raise NotFound("El pago no existe.")
+    if payment.status != PaymentStatus.PENDING:
+        raise Conflict("Este pago ya fue procesado.")
+    orders = Order.objects.select_for_update().filter(
+        checkout_id=checkout_id, status=OrderStatus.PENDING
+    )
+    if succeeded and not orders.exists():
+        raise Conflict("Los pedidos de esta compra ya no están pendientes.")
+    payment.status = PaymentStatus.SUCCEEDED if succeeded else PaymentStatus.FAILED
+    payment.save(update_fields=["status", "updated_at"])
+    for order in orders:
+        if succeeded:
+            events.order_changed(order.pk)
+        else:
+            _apply_status(order, OrderStatus.CANCELLED, actor=None, note="Pago rechazado")
+    # Si algún pedido se canceló antes de pagar, se devuelve su parte
+    if succeeded:
+        for order in Order.objects.filter(checkout_id=checkout_id, status=OrderStatus.CANCELLED):
+            payments.refund(checkout_id=checkout_id, amount=order.total)
+        payment.refresh_from_db()
+    return payment

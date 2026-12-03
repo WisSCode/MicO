@@ -13,6 +13,8 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")  # obligatorio: sin valor por defecto
 # Swagger cerrado por defecto en producción (abrirlo exige relajar la CSP)
 API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=False)
 
+PAYMENTS_SIMULATED = False  # en producción no existen cobros simulados
+
 # --- HTTPS y cookies ---
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

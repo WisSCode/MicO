@@ -11,6 +11,7 @@ from apps.common.models import ApprovalStatus
 from apps.delivery.models import CourierLocation
 from apps.orders.models import Order, OrderStatusChange
 from apps.orders.states import OrderStatus
+from apps.realtime import events
 
 
 def _assert_approved(courier: CourierProfile) -> None:
@@ -43,6 +44,7 @@ def update_location(
     location, _ = CourierLocation.objects.update_or_create(
         courier=courier, defaults={"location": point_from_lat_lng(latitude, longitude)}
     )
+    events.courier_moved(location)
     return location
 
 
@@ -76,4 +78,5 @@ def assign_courier(*, order_id: int, courier: CourierProfile) -> Order:
         actor=courier.user,
         note="Repartidor asignado",
     )
+    events.order_changed(order.pk)
     return order

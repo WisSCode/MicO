@@ -37,11 +37,12 @@ services:
 
   server:
     build: ./server
+    image: mico-server
     restart: unless-stopped
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py runserver 0.0.0.0:8000"
-    environment:
+    environment: &backend-env
       DJANGO_SETTINGS_MODULE: config.settings.dev
       SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en .env}
       DEBUG: "True"
@@ -66,6 +67,9 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
       SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.0}
+      ORDER_PENDING_TIMEOUT_MINUTES: ${ORDER_PENDING_TIMEOUT_MINUTES:-15}
+      ROUTING_URL: ${ROUTING_URL:-}
+      PAYMENTS_SIMULATED: ${PAYMENTS_SIMULATED:-True}
     ports:
       - "8000:8000"
     volumes:
@@ -75,6 +79,30 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  worker:
+    image: mico-server # la misma imagen que construye `server`
+    pull_policy: never
+    restart: unless-stopped
+    command: celery -A config worker --loglevel=info --concurrency=2
+    environment: *backend-env
+    volumes:
+      - ./server:/app
+    depends_on:
+      server: # aplica las migraciones al arrancar
+        condition: service_started
+
+  beat:
+    image: mico-server # la misma imagen que construye `server`
+    pull_policy: never
+    restart: unless-stopped
+    command: celery -A config beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+    environment: *backend-env
+    volumes:
+      - ./server:/app
+    depends_on:
+      server: # aplica las migraciones al arrancar
+        condition: service_started
 
   web:
     image: node:24-alpine

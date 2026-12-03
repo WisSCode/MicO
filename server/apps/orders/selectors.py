@@ -7,9 +7,9 @@ from apps.orders.models import Order
 
 
 def orders_for_user(user: User) -> QuerySet[Order]:
-    queryset = Order.objects.select_related("merchant", "courier__user").prefetch_related(
-        "items__options", "history"
-    )
+    queryset = Order.objects.select_related(
+        "merchant", "courier__user", "checkout__payment"
+    ).prefetch_related("items__options", "history")
     match user.role:
         case Role.CUSTOMER:
             return queryset.filter(customer=user)
