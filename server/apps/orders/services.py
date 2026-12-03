@@ -238,7 +238,11 @@ def _apply_status(order: Order, to_status: str, *, actor: User | None, note: str
         )
     if to_status == OrderStatus.CANCELLED:
         payments.refund(checkout_id=order.checkout_id, amount=order.total)
-    if to_status in TERMINAL_STATUSES:
+    if to_status in TERMINAL_STATUSES and order.payment_method == PaymentMethod.CASH:
+        # Serializa los cierres de una misma compra: sin esto, dos entregas simultáneas se ven
+        # mutuamente como pendientes y el efectivo nunca se marca como cobrado. Solo en efectivo:
+        # los pagos en línea bloquean la compra antes que sus pedidos (evita interbloqueos).
+        Checkout.objects.select_for_update(no_key=True).get(pk=order.checkout_id)
         pending = Order.objects.filter(checkout_id=order.checkout_id, status__in=ACTIVE_STATUSES)
         delivered = Order.objects.filter(
             checkout_id=order.checkout_id, status=OrderStatus.DELIVERED
