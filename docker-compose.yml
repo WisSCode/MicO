@@ -49,6 +49,23 @@ services:
       # Dentro de la red de Docker los hosts son los nombres de servicio
       DATABASE_URL: postgis://${POSTGRES_USER:-mico}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mico}
       REDIS_URL: redis://redis:6379/0
+      JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-15}
+      JWT_REFRESH_DAYS: ${JWT_REFRESH_DAYS:-7}
+      REFRESH_COOKIE_SAMESITE: ${REFRESH_COOKIE_SAMESITE:-Lax}
+      THROTTLE_LOGIN: ${THROTTLE_LOGIN:-5/min}
+      THROTTLE_REGISTER: ${THROTTLE_REGISTER:-10/hour}
+      THROTTLE_REFRESH: ${THROTTLE_REFRESH:-30/min}
+      THROTTLE_VERIFY: ${THROTTLE_VERIFY:-10/min}
+      THROTTLE_ADMIN_LOGIN: ${THROTTLE_ADMIN_LOGIN:-5/min}
+      EMAIL_URL: ${EMAIL_URL:-consolemail://}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-MicO <no-reply@mico.test>}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      NUM_PROXIES: ${NUM_PROXIES:-0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: ${LOG_JSON:-False}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.0}
     ports:
       - "8000:8000"
     volumes:

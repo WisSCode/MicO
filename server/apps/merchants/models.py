@@ -67,12 +67,14 @@ class Merchant(TimeStampedModel):
         """Aprobado, con el interruptor abierto y dentro de su horario (si lo definió)."""
         if self.approval_status != ApprovalStatus.APPROVED or not self.is_open:
             return False
-        if not self.hours.exists():
+        slots = self.hours.all()  # aprovecha prefetch_related("hours") en los listados
+        if not slots:
             return True
         local = timezone.localtime(at or timezone.now())
-        return self.hours.filter(
-            weekday=local.weekday(), opens_at__lte=local.time(), closes_at__gt=local.time()
-        ).exists()
+        return any(
+            slot.weekday == local.weekday() and slot.opens_at <= local.time() < slot.closes_at
+            for slot in slots
+        )
 
 
 class BusinessHours(models.Model):

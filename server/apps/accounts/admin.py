@@ -15,7 +15,16 @@ class UserAdmin(DjangoUserAdmin):  # type: ignore[type-arg]
         ("Datos personales", {"fields": ("full_name", "phone", "avatar", "role")}),
         (
             "Permisos",
-            {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
+            {
+                "fields": (
+                    "is_active",
+                    "email_pending",
+                    "is_staff",
+                    "is_superuser",
+                    "groups",
+                    "user_permissions",
+                )
+            },
         ),
         ("Fechas", {"fields": ("last_login",)}),
     )

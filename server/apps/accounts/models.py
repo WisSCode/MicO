@@ -25,6 +25,10 @@ class UserManager(BaseUserManager["User"]):
         user.save(using=self._db)
         return user
 
+    def get_by_natural_key(self, username: str | None) -> "User":
+        """El inicio de sesión no distingue mayúsculas en el correo."""
+        return self.get(email__iexact=username)
+
     def create_user(self, email: str, password: str | None = None, **extra: Any) -> "User":
         extra.setdefault("is_staff", False)
         extra.setdefault("is_superuser", False)
@@ -47,6 +51,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     avatar = models.ImageField("foto de perfil", upload_to="avatars/", blank=True)
     is_active = models.BooleanField("activo", default=True)
     is_staff = models.BooleanField("acceso al admin", default=False)
+    # Solo el registro público lo activa; las cuentas creadas por un administrador no
+    email_pending = models.BooleanField("correo sin confirmar", default=False)
 
     objects = UserManager()
 

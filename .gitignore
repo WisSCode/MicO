@@ -82,3 +82,6 @@ tmp/
 *.bak
 *.dump
 *.tmp
+
+# Sesión de pruebas con curl (ver README)
+cookies.txt

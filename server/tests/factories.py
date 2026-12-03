@@ -29,6 +29,7 @@ class UserFactory(DjangoModelFactory):
     full_name = "Usuario de Prueba"
     phone = "6000-0000"
     role = Role.CUSTOMER
+    password = "!sin-clave"  # contraseña inutilizable
 
 
 class MerchantFactory(DjangoModelFactory):

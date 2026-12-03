@@ -8,11 +8,14 @@ dependencies = [
     "django-environ>=0.14.0",
     "django-filter>=26.2",
     "djangorestframework>=3.18.3",
+    "djangorestframework-simplejwt>=5.5.1",
     "drf-spectacular>=0.30.0",
     "gunicorn>=27.0.1",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.9",
     "redis>=8.2.0",
+    "sentry-sdk>=3.0.2",
+    "structlog>=26.1.0",
 ]
 
 [dependency-groups]
@@ -72,8 +75,13 @@ files = ["apps", "config"]
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["environ", "environ.*"]
-ignore_missing_imports = true  # django-environ no publica tipos
+module = ["environ", "environ.*", "django_filters", "django_filters.*"]
+ignore_missing_imports = true  # no publican tipos
+
+[[tool.mypy.overrides]]
+# Las clases genéricas de DRF no se parametrizan: no todas admiten subíndices en ejecución
+module = ["apps.*.serializers", "apps.*.views", "apps.common.fields", "apps.common.viewsets"]
+disallow_any_generics = false
 
 [tool.django-stubs]
 django_settings_module = "config.settings.test"
@@ -82,7 +90,7 @@ django_settings_module = "config.settings.test"
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
-addopts = "--cov=apps --cov-report=term-missing --cov-fail-under=80 -ra"
+addopts = "--ds=config.settings.test --cov=apps --cov-report=term-missing --cov-fail-under=80 -ra"
 testpaths = ["tests"]
 
 # ---------------------------------------------------------------- Cobertura

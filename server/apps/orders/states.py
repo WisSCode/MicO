@@ -45,3 +45,22 @@ TRANSITIONS: dict[str, dict[str, frozenset[str]]] = {
 
 TERMINAL_STATUSES = frozenset({S.DELIVERED, S.CANCELLED})
 ACTIVE_STATUSES = frozenset({S.PENDING, S.ACCEPTED, S.PREPARING, S.READY, S.ON_THE_WAY})
+
+# Nombre del endpoint de acción que lleva a cada estado
+ACTION_BY_STATUS: dict[str, str] = {
+    S.ACCEPTED: "accept",
+    S.PREPARING: "prepare",
+    S.READY: "ready",
+    S.ON_THE_WAY: "pick-up",
+    S.DELIVERED: "deliver",
+    S.CANCELLED: "cancel",
+}
+
+
+def allowed_actions(*, status: str, role: str, has_courier: bool) -> list[str]:
+    """Acciones disponibles para un rol sobre un pedido que ya puede ver."""
+    return [
+        ACTION_BY_STATUS[target]
+        for target, roles in TRANSITIONS.get(status, {}).items()
+        if role in roles and (target != S.ON_THE_WAY or has_courier)
+    ]

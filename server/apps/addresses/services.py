@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Any
 
 from django.db import transaction
 
@@ -6,6 +7,7 @@ from apps.accounts.models import User
 from apps.addresses.models import Address
 from apps.common.exceptions import NotFound
 from apps.common.geo import point_from_lat_lng
+from apps.common.services import save_instance
 
 
 def get_address(*, user: User, address_id: int) -> Address:
@@ -40,6 +42,12 @@ def create_address(
         location=location,
         is_default=make_default,
     )
+
+
+@transaction.atomic
+def update_address(*, user: User, address_id: int, **changes: Any) -> Address:
+    """Edita una dirección propia (la predeterminada se cambia aparte)."""
+    return save_instance(get_address(user=user, address_id=address_id), **changes)
 
 
 @transaction.atomic
