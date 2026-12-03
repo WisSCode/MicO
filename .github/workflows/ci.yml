@@ -45,7 +45,10 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run python manage.py spectacular --validate --fail-on-warn --file /dev/null
+      - name: El contrato web/openapi.yaml está al día
+        run: |
+          uv run python manage.py spectacular --validate --fail-on-warn --file ../web/openapi.yaml
+          git diff --exit-code -- ../web/openapi.yaml
       - run: uv run pytest
 
   web:

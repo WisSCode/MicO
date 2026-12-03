@@ -1,0 +1,3725 @@
+openapi: 3.0.3
+info:
+  title: MicO API
+  version: 0.3.0
+  description: API de la plataforma de delivery MicO.
+paths:
+  /api/v1/addresses/:
+    get:
+      operationId: addresses_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAddressList'
+          description: ''
+    post:
+      operationId: addresses_create
+      tags:
+      - addresses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddressRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddressRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+  /api/v1/addresses/{id}/:
+    get:
+      operationId: addresses_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este dirección.
+        required: true
+      tags:
+      - addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+    patch:
+      operationId: addresses_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este dirección.
+        required: true
+      tags:
+      - addresses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAddressUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAddressUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAddressUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressUpdate'
+          description: ''
+    delete:
+      operationId: addresses_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este dirección.
+        required: true
+      tags:
+      - addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/addresses/{id}/set-default/:
+    post:
+      operationId: addresses_set_default_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este dirección.
+        required: true
+      tags:
+      - addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Base de los endpoints que escriben o leen la cookie de sesión.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: Base de los endpoints que escriben o leen la cookie de sesión.
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+    patch:
+      operationId: auth_me_partial_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: Base de los endpoints que escriben o leen la cookie de sesión.
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Access'
+          description: ''
+  /api/v1/auth/register/:
+    post:
+      operationId: auth_register_create
+      description: Base de los endpoints que escriben o leen la cookie de sesión.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+  /api/v1/auth/verify-email/:
+    post:
+      operationId: auth_verify_email_create
+      description: Base de los endpoints que escriben o leen la cookie de sesión.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v1/cart/:
+    get:
+      operationId: cart_retrieve
+      tags:
+      - cart
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+    delete:
+      operationId: cart_destroy
+      tags:
+      - cart
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/cart/items/:
+    post:
+      operationId: cart_items_create
+      tags:
+      - cart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddItemRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+  /api/v1/cart/items/{item_id}/:
+    patch:
+      operationId: cart_items_partial_update
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - cart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedQuantityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedQuantityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedQuantityRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+    delete:
+      operationId: cart_items_destroy
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - cart
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/checkout/:
+    post:
+      operationId: checkout_create
+      description: Convierte el carrito en una compra (un pedido por comercio).
+      tags:
+      - checkout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checkout'
+          description: ''
+  /api/v1/courier/availability/:
+    put:
+      operationId: courier_availability_update
+      tags:
+      - courier
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierProfile'
+          description: ''
+  /api/v1/courier/available-orders/:
+    get:
+      operationId: courier_available_orders_list
+      description: Pedidos listos y sin repartidor cerca de la última ubicación conocida.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - in: query
+        name: radius_m
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 100
+          default: 5000
+      tags:
+      - courier
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAvailableOrderList'
+          description: ''
+  /api/v1/courier/location/:
+    put:
+      operationId: courier_location_update
+      tags:
+      - courier
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoordinatesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CoordinatesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CoordinatesRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/courier/orders/{order_id}/claim/:
+    post:
+      operationId: courier_orders_claim_create
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - courier
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/courier/profile/:
+    get:
+      operationId: courier_profile_retrieve
+      tags:
+      - courier
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierProfile'
+          description: ''
+    patch:
+      operationId: courier_profile_partial_update
+      tags:
+      - courier
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierProfileRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierProfile'
+          description: ''
+  /api/v1/health/:
+    get:
+      operationId: health_retrieve
+      description: Comprueba que PostgreSQL, PostGIS y Redis responden.
+      summary: Estado del servicio
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/merchant/categories/:
+    get:
+      operationId: merchant_categories_list
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: query
+        name: merchant
+        schema:
+          type: integer
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategoryList'
+          description: ''
+    post:
+      operationId: merchant_categories_create
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /api/v1/merchant/categories/{id}/:
+    get:
+      operationId: merchant_categories_retrieve
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoría.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    patch:
+      operationId: merchant_categories_partial_update
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoría.
+        required: true
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    delete:
+      operationId: merchant_categories_destroy
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoría.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/merchant/option-groups/:
+    get:
+      operationId: merchant_option_groups_list
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - in: query
+        name: product
+        schema:
+          type: integer
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOwnedOptionGroupList'
+          description: ''
+    post:
+      operationId: merchant_option_groups_create
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedOptionGroupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OwnedOptionGroupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OwnedOptionGroupRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOptionGroup'
+          description: ''
+  /api/v1/merchant/option-groups/{id}/:
+    get:
+      operationId: merchant_option_groups_retrieve
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este grupo de opciones.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOptionGroup'
+          description: ''
+    patch:
+      operationId: merchant_option_groups_partial_update
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este grupo de opciones.
+        required: true
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedOptionGroupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedOptionGroupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedOptionGroupRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOptionGroup'
+          description: ''
+    delete:
+      operationId: merchant_option_groups_destroy
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este grupo de opciones.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/merchant/options/:
+    get:
+      operationId: merchant_options_list
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: query
+        name: group
+        schema:
+          type: integer
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOwnedOptionList'
+          description: ''
+    post:
+      operationId: merchant_options_create
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedOptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OwnedOptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OwnedOptionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOption'
+          description: ''
+  /api/v1/merchant/options/{id}/:
+    get:
+      operationId: merchant_options_retrieve
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este opción.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOption'
+          description: ''
+    patch:
+      operationId: merchant_options_partial_update
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este opción.
+        required: true
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedOptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedOptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedOptionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOption'
+          description: ''
+    delete:
+      operationId: merchant_options_destroy
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este opción.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/merchant/products/:
+    get:
+      operationId: merchant_products_list
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: is_available
+        schema:
+          type: boolean
+      - in: query
+        name: merchant
+        schema:
+          type: integer
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOwnedProductList'
+          description: ''
+    post:
+      operationId: merchant_products_create
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OwnedProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OwnedProductRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedProduct'
+          description: ''
+  /api/v1/merchant/products/{id}/:
+    get:
+      operationId: merchant_products_retrieve
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este producto.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedProduct'
+          description: ''
+    patch:
+      operationId: merchant_products_partial_update
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este producto.
+        required: true
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedProductRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedProduct'
+          description: ''
+    delete:
+      operationId: merchant_products_destroy
+      description: 'Recursos del catálogo: cada comerciante solo ve y modifica los
+        suyos.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este producto.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/merchant/stores/:
+    get:
+      operationId: merchant_stores_list
+      description: Comercios propios. No se eliminan desde la API (conservan el historial
+        de pedidos).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOwnedMerchantList'
+          description: ''
+    post:
+      operationId: merchant_stores_create
+      description: Comercios propios. No se eliminan desde la API (conservan el historial
+        de pedidos).
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedMerchantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OwnedMerchantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OwnedMerchantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedMerchant'
+          description: ''
+  /api/v1/merchant/stores/{id}/:
+    get:
+      operationId: merchant_stores_retrieve
+      description: Comercios propios. No se eliminan desde la API (conservan el historial
+        de pedidos).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este comercio.
+        required: true
+      tags:
+      - merchant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedMerchant'
+          description: ''
+    patch:
+      operationId: merchant_stores_partial_update
+      description: Comercios propios. No se eliminan desde la API (conservan el historial
+        de pedidos).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este comercio.
+        required: true
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedMerchantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedMerchantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOwnedMerchantRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedMerchant'
+          description: ''
+  /api/v1/merchant/stores/{id}/hours/:
+    put:
+      operationId: merchant_stores_hours_update
+      description: Reemplaza el horario semanal. Una lista vacía deja solo el interruptor
+        manual.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este comercio.
+        required: true
+      tags:
+      - merchant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/BusinessHoursRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/BusinessHoursRequest'
+          multipart/form-data:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/BusinessHoursRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BusinessHours'
+          description: ''
+  /api/v1/merchants/:
+    get:
+      operationId: merchants_list
+      parameters:
+      - in: query
+        name: lat
+        schema:
+          type: number
+          format: double
+        description: 'Con `lng`: solo los que entregan ahí.'
+      - in: query
+        name: lng
+        schema:
+          type: number
+          format: double
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      tags:
+      - merchants
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicMerchantList'
+          description: ''
+  /api/v1/merchants/{slug}/:
+    get:
+      operationId: merchants_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - merchants
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicMerchant'
+          description: ''
+  /api/v1/merchants/{slug}/products/:
+    get:
+      operationId: merchants_products_list
+      description: Menú de un comercio.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: merchant
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - merchants
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+  /api/v1/orders/:
+    get:
+      operationId: orders_list
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: boolean
+      - in: query
+        name: merchant
+        schema:
+          type: integer
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - cancelled
+          - delivered
+          - on_the_way
+          - pending
+          - preparing
+          - ready
+        description: |-
+          * `pending` - Pendiente
+          * `accepted` - Aceptado
+          * `preparing` - En preparación
+          * `ready` - Listo para recoger
+          * `on_the_way` - En camino
+          * `delivered` - Entregado
+          * `cancelled` - Cancelado
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderList'
+          description: ''
+  /api/v1/orders/{id}/:
+    get:
+      operationId: orders_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/accept/:
+    post:
+      operationId: orders_accept_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/cancel/:
+    post:
+      operationId: orders_cancel_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/courier-location/:
+    get:
+      operationId: orders_courier_location_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierPosition'
+          description: ''
+  /api/v1/orders/{id}/deliver/:
+    post:
+      operationId: orders_deliver_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/pick-up/:
+    post:
+      operationId: orders_pick_up_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/prepare/:
+    post:
+      operationId: orders_prepare_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/ready/:
+    post:
+      operationId: orders_ready_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/route/:
+    get:
+      operationId: orders_route_retrieve
+      description: Ruta pendiente. Los extremos los fija el servidor, no el cliente.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este pedido.
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+          description: ''
+  /api/v1/payments/{checkout_id}/:
+    get:
+      operationId: payments_retrieve
+      description: Pago de una compra propia.
+      parameters:
+      - in: path
+        name: checkout_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+          description: ''
+  /api/v1/payments/{checkout_id}/simulate/:
+    post:
+      operationId: payments_simulate_create
+      description: 'Solo con pagos simulados: decide si el cobro se aprueba o se rechaza.'
+      parameters:
+      - in: path
+        name: checkout_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+          description: ''
+  /api/v1/products/:
+    get:
+      operationId: products_list
+      description: Búsqueda de productos disponibles en comercios aprobados.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: merchant
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      tags:
+      - products
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+  /api/v1/realtime/ticket/:
+    post:
+      operationId: realtime_ticket_create
+      description: Entrega un ticket de un solo uso para ``/ws/events/?ticket=...``.
+      tags:
+      - realtime
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+          description: ''
+components:
+  schemas:
+    Access:
+      type: object
+      properties:
+        access:
+          type: string
+      required:
+      - access
+    AddItemRequest:
+      type: object
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+        option_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 50
+        notes:
+          type: string
+          maxLength: 200
+      required:
+      - product_id
+    Address:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          title: Etiqueta
+          description: 'Ej.: Casa, Trabajo'
+          maxLength: 60
+        line:
+          type: string
+          title: Dirección
+          maxLength: 255
+        reference:
+          type: string
+          title: Referencia
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        is_default:
+          type: boolean
+      required:
+      - id
+      - label
+      - line
+      - location
+    AddressRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          title: Etiqueta
+          description: 'Ej.: Casa, Trabajo'
+          maxLength: 60
+        line:
+          type: string
+          minLength: 1
+          title: Dirección
+          maxLength: 255
+        reference:
+          type: string
+          title: Referencia
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/CoordinatesRequest'
+        is_default:
+          type: boolean
+      required:
+      - label
+      - line
+      - location
+    AddressUpdate:
+      type: object
+      description: La predeterminada se cambia con la acción ``set-default``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          title: Etiqueta
+          description: 'Ej.: Casa, Trabajo'
+          maxLength: 60
+        line:
+          type: string
+          title: Dirección
+          maxLength: 255
+        reference:
+          type: string
+          title: Referencia
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        is_default:
+          type: boolean
+          readOnly: true
+      required:
+      - id
+      - is_default
+      - label
+      - line
+      - location
+    AllowedActionsEnum:
+      enum:
+      - accept
+      - prepare
+      - ready
+      - pick-up
+      - deliver
+      - cancel
+      type: string
+      description: |-
+        * `accept` - accept
+        * `prepare` - prepare
+        * `ready` - ready
+        * `pick-up` - pick-up
+        * `deliver` - deliver
+        * `cancel` - cancel
+    ApprovalStatusEnum:
+      enum:
+      - pending
+      - approved
+      - suspended
+      type: string
+      description: |-
+        * `pending` - Pendiente de aprobación
+        * `approved` - Aprobado
+        * `suspended` - Suspendido
+    AvailabilityEnum:
+      enum:
+      - offline
+      - available
+      - busy
+      type: string
+      description: |-
+        * `offline` - Fuera de línea
+        * `available` - Disponible
+        * `busy` - Ocupado
+    AvailabilityRequest:
+      type: object
+      properties:
+        availability:
+          $ref: '#/components/schemas/SettableAvailabilityEnum'
+      required:
+      - availability
+    AvailableOrder:
+      type: object
+      description: 'Datos para decidir si tomar un pedido: sin información personal
+        del cliente.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        merchant_name:
+          type: string
+        pickup_address:
+          type: string
+        pickup_location:
+          $ref: '#/components/schemas/Coordinates'
+        distance_m:
+          type: integer
+          readOnly: true
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Creado el
+      required:
+      - created_at
+      - delivery_fee
+      - distance_m
+      - id
+      - merchant_name
+      - pickup_address
+      - pickup_location
+    BlankEnum:
+      enum:
+      - ''
+    BusinessHours:
+      type: object
+      properties:
+        weekday:
+          allOf:
+          - $ref: '#/components/schemas/WeekdayEnum'
+          title: Día
+          minimum: 0
+          maximum: 32767
+        opens_at:
+          type: string
+          format: time
+          title: Abre
+        closes_at:
+          type: string
+          format: time
+          title: Cierra
+      required:
+      - closes_at
+      - opens_at
+      - weekday
+    BusinessHoursRequest:
+      type: object
+      properties:
+        weekday:
+          allOf:
+          - $ref: '#/components/schemas/WeekdayEnum'
+          title: Día
+          minimum: 0
+          maximum: 32767
+        opens_at:
+          type: string
+          format: time
+          title: Abre
+        closes_at:
+          type: string
+          format: time
+          title: Cierra
+      required:
+      - closes_at
+      - opens_at
+      - weekday
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - items
+      - subtotal
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        product_name:
+          type: string
+        merchant_id:
+          type: integer
+        merchant_name:
+          type: string
+        is_available:
+          type: boolean
+        quantity:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Cantidad
+        notes:
+          type: string
+          title: Notas
+          maxLength: 200
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - id
+      - is_available
+      - line_total
+      - merchant_id
+      - merchant_name
+      - options
+      - product
+      - product_name
+      - unit_price
+    Category:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        merchant:
+          type: integer
+        name:
+          type: string
+          title: Nombre
+          maxLength: 100
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Posición
+      required:
+      - id
+      - merchant
+      - name
+    CategoryRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        merchant:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Posición
+      required:
+      - merchant
+      - name
+    Checkout:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Creado el
+      required:
+      - created_at
+      - id
+      - orders
+      - payment_method
+      - total
+    CheckoutRequestRequest:
+      type: object
+      properties:
+        address_id:
+          type: integer
+          minimum: 1
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        notes_by_merchant:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 300
+          description: Notas por id de comercio.
+      required:
+      - address_id
+      - payment_method
+    Coordinates:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - latitude
+      - longitude
+    CoordinatesRequest:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - latitude
+      - longitude
+    CourierPosition:
+      type: object
+      properties:
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - location
+      - updated_at
+    CourierProfile:
+      type: object
+      properties:
+        approval_status:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStatusEnum'
+          readOnly: true
+          title: Aprobación
+        availability:
+          allOf:
+          - $ref: '#/components/schemas/AvailabilityEnum'
+          readOnly: true
+          title: Disponibilidad
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          title: Vehículo
+      required:
+      - approval_status
+      - availability
+    CourierSummary:
+      type: object
+      properties:
+        approval_status:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStatusEnum'
+          title: Aprobación
+        availability:
+          allOf:
+          - $ref: '#/components/schemas/AvailabilityEnum'
+          title: Disponibilidad
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          title: Vehículo
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - email
+      - password
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Correo electrónico
+        full_name:
+          type: string
+          title: Nombre completo
+          maxLength: 150
+        phone:
+          type: string
+          title: Teléfono
+          maxLength: 20
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          pattern: (?:jpg|jpeg|png|webp)$
+        role:
+          allOf:
+          - $ref: '#/components/schemas/MeRoleEnum'
+          readOnly: true
+          title: Rol
+        courier_profile:
+          allOf:
+          - $ref: '#/components/schemas/CourierSummary'
+          nullable: true
+          readOnly: true
+        merchants:
+          type: array
+          items:
+            $ref: '#/components/schemas/MerchantSummary'
+          readOnly: true
+      required:
+      - courier_profile
+      - email
+      - id
+      - merchants
+      - role
+    MeRoleEnum:
+      enum:
+      - customer
+      - merchant
+      - courier
+      - admin
+      type: string
+      description: |-
+        * `customer` - Cliente
+        * `merchant` - Comercio
+        * `courier` - Repartidor
+        * `admin` - Administrador
+    MerchantSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        slug:
+          oneOf:
+          - type: string
+            maxLength: 170
+            pattern: ^[-a-zA-Z0-9_]+$
+          - type: string
+            maxLength: 0
+        approval_status:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStatusEnum'
+          title: Aprobación
+      required:
+      - id
+      - name
+    MerchantSummaryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 150
+        slug:
+          oneOf:
+          - type: string
+            maxLength: 170
+            pattern: ^[-a-zA-Z0-9_]+$
+          - type: string
+            maxLength: 0
+        approval_status:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStatusEnum'
+          title: Aprobación
+      required:
+      - name
+    Message:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    NullEnum:
+      enum:
+      - null
+    Option:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 100
+        price_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Recargo
+          description: Se suma al precio base.
+        is_available:
+          type: boolean
+          title: Disponible
+      required:
+      - id
+      - name
+    OptionGroup:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 100
+        min_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Mínimo a elegir
+        max_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Máximo a elegir
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+          readOnly: true
+      required:
+      - id
+      - name
+      - options
+    OptionGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        min_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Mínimo a elegir
+        max_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Máximo a elegir
+      required:
+      - name
+    OptionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        price_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Recargo
+          description: Se suma al precio base.
+        is_available:
+          type: boolean
+          title: Disponible
+      required:
+      - name
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        checkout:
+          type: integer
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_status:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        notes:
+          type: string
+          title: Notas para el comercio
+          maxLength: 300
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        merchant:
+          type: integer
+        merchant_name:
+          type: string
+        merchant_location:
+          $ref: '#/components/schemas/Coordinates'
+        courier:
+          allOf:
+          - $ref: '#/components/schemas/OrderCourier'
+          nullable: true
+        customer_name:
+          type: string
+          maxLength: 150
+        customer_phone:
+          type: string
+          maxLength: 20
+        delivery_label:
+          type: string
+          maxLength: 60
+        delivery_address:
+          type: string
+          maxLength: 255
+        delivery_reference:
+          type: string
+          maxLength: 255
+        delivery_location:
+          $ref: '#/components/schemas/Coordinates'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusChange'
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedActionsEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Creado el
+      required:
+      - allowed_actions
+      - checkout
+      - courier
+      - created_at
+      - customer_name
+      - delivery_address
+      - delivery_fee
+      - delivery_label
+      - delivery_location
+      - history
+      - id
+      - items
+      - merchant
+      - merchant_location
+      - merchant_name
+      - payment_method
+      - payment_status
+      - subtotal
+      - total
+    OrderCourier:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          title: Vehículo
+      required:
+      - name
+      - phone
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+          nullable: true
+        product_name:
+          type: string
+          maxLength: 150
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        notes:
+          type: string
+          maxLength: 200
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemOption'
+      required:
+      - id
+      - line_total
+      - options
+      - product_name
+      - quantity
+      - unit_price
+    OrderItemOption:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        price_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+      required:
+      - name
+      - price_delta
+    OrderStatusEnum:
+      enum:
+      - pending
+      - accepted
+      - preparing
+      - ready
+      - on_the_way
+      - delivered
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pendiente
+        * `accepted` - Aceptado
+        * `preparing` - En preparación
+        * `ready` - Listo para recoger
+        * `on_the_way` - En camino
+        * `delivered` - Entregado
+        * `cancelled` - Cancelado
+    OwnedMerchant:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+          title: Descripción
+        phone:
+          type: string
+          title: Teléfono
+          maxLength: 20
+        address_line:
+          type: string
+          title: Dirección
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        delivery_radius_m:
+          type: integer
+          maximum: 50000
+          minimum: 100
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Costo de envío
+        logo:
+          type: string
+          format: uri
+          nullable: true
+          pattern: (?:jpg|jpeg|png|webp)$
+        is_open:
+          type: boolean
+          title: Abierto (interruptor manual)
+        approval_status:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStatusEnum'
+          readOnly: true
+          title: Aprobación
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessHours'
+          readOnly: true
+      required:
+      - address_line
+      - approval_status
+      - hours
+      - id
+      - location
+      - name
+      - slug
+    OwnedMerchantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 150
+        description:
+          type: string
+          title: Descripción
+        phone:
+          type: string
+          title: Teléfono
+          maxLength: 20
+        address_line:
+          type: string
+          minLength: 1
+          title: Dirección
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/CoordinatesRequest'
+        delivery_radius_m:
+          type: integer
+          maximum: 50000
+          minimum: 100
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Costo de envío
+        logo:
+          type: string
+          format: binary
+          pattern: (?:jpg|jpeg|png|webp)$
+        is_open:
+          type: boolean
+          title: Abierto (interruptor manual)
+      required:
+      - address_line
+      - location
+      - name
+    OwnedOption:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        group:
+          type: integer
+        name:
+          type: string
+          title: Nombre
+          maxLength: 100
+        price_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Recargo
+          description: Se suma al precio base.
+        is_available:
+          type: boolean
+          title: Disponible
+      required:
+      - group
+      - id
+      - name
+    OwnedOptionGroup:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        name:
+          type: string
+          title: Nombre
+          maxLength: 100
+        min_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Mínimo a elegir
+        max_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Máximo a elegir
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+          readOnly: true
+      required:
+      - id
+      - name
+      - options
+      - product
+    OwnedOptionGroupRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        product:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        min_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Mínimo a elegir
+        max_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Máximo a elegir
+      required:
+      - name
+      - product
+    OwnedOptionRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        group:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        price_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Recargo
+          description: Se suma al precio base.
+        is_available:
+          type: boolean
+          title: Disponible
+      required:
+      - group
+      - name
+    OwnedProduct:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        merchant:
+          type: integer
+        category:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        description:
+          type: string
+          title: Descripción
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Precio
+        image:
+          type: string
+          format: uri
+          nullable: true
+          pattern: (?:jpg|jpeg|png|webp)$
+        is_available:
+          type: boolean
+          title: Disponible
+        option_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/OptionGroup'
+          readOnly: true
+      required:
+      - id
+      - merchant
+      - name
+      - option_groups
+      - price
+    OwnedProductRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        merchant:
+          type: integer
+        category:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 150
+        description:
+          type: string
+          title: Descripción
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Precio
+        image:
+          type: string
+          format: binary
+          pattern: (?:jpg|jpeg|png|webp)$
+        is_available:
+          type: boolean
+          title: Disponible
+      required:
+      - merchant
+      - name
+      - price
+    PaginatedAddressList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Address'
+    PaginatedAvailableOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailableOrder'
+    PaginatedCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    PaginatedOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+    PaginatedOwnedMerchantList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedMerchant'
+    PaginatedOwnedOptionGroupList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedOptionGroup'
+    PaginatedOwnedOptionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedOption'
+    PaginatedOwnedProductList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedProduct'
+    PaginatedProductList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    PaginatedPublicMerchantList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicMerchant'
+    PatchedAddressUpdateRequest:
+      type: object
+      description: La predeterminada se cambia con la acción ``set-default``.
+      properties:
+        label:
+          type: string
+          minLength: 1
+          title: Etiqueta
+          description: 'Ej.: Casa, Trabajo'
+          maxLength: 60
+        line:
+          type: string
+          minLength: 1
+          title: Dirección
+          maxLength: 255
+        reference:
+          type: string
+          title: Referencia
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/CoordinatesRequest'
+    PatchedCategoryRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        merchant:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Posición
+    PatchedCourierProfileRequest:
+      type: object
+      properties:
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          title: Vehículo
+    PatchedMeRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          title: Nombre completo
+          maxLength: 150
+        phone:
+          type: string
+          title: Teléfono
+          maxLength: 20
+        avatar:
+          type: string
+          format: binary
+          pattern: (?:jpg|jpeg|png|webp)$
+    PatchedOwnedMerchantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 150
+        description:
+          type: string
+          title: Descripción
+        phone:
+          type: string
+          title: Teléfono
+          maxLength: 20
+        address_line:
+          type: string
+          minLength: 1
+          title: Dirección
+          maxLength: 255
+        location:
+          $ref: '#/components/schemas/CoordinatesRequest'
+        delivery_radius_m:
+          type: integer
+          maximum: 50000
+          minimum: 100
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Costo de envío
+        logo:
+          type: string
+          format: binary
+          pattern: (?:jpg|jpeg|png|webp)$
+        is_open:
+          type: boolean
+          title: Abierto (interruptor manual)
+    PatchedOwnedOptionGroupRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        product:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        min_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Mínimo a elegir
+        max_select:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Máximo a elegir
+    PatchedOwnedOptionRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        group:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 100
+        price_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Recargo
+          description: Se suma al precio base.
+        is_available:
+          type: boolean
+          title: Disponible
+    PatchedOwnedProductRequest:
+      type: object
+      description: Impide mover un objeto a otro padre después de crearlo.
+      properties:
+        merchant:
+          type: integer
+        category:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+          title: Nombre
+          maxLength: 150
+        description:
+          type: string
+          title: Descripción
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Precio
+        image:
+          type: string
+          format: binary
+          pattern: (?:jpg|jpeg|png|webp)$
+        is_available:
+          type: boolean
+          title: Disponible
+    PatchedQuantityRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 0
+          description: 0 elimina la línea.
+    Payment:
+      type: object
+      properties:
+        checkout:
+          type: integer
+        provider:
+          type: string
+          title: Proveedor
+          maxLength: 30
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          title: Estado
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          title: Importe
+        refunded_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          title: Reembolsado
+      required:
+      - amount
+      - checkout
+      - provider
+    PaymentMethodEnum:
+      enum:
+      - cash
+      - card
+      - yappy
+      type: string
+      description: |-
+        * `cash` - Efectivo
+        * `card` - Tarjeta
+        * `yappy` - Yappy
+    PaymentStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      - refunded
+      type: string
+      description: |-
+        * `pending` - Pendiente
+        * `succeeded` - Pagado
+        * `failed` - Fallido
+        * `refunded` - Reembolsado
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        merchant:
+          type: integer
+        category:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        description:
+          type: string
+          title: Descripción
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Precio
+        image:
+          type: string
+          format: uri
+          nullable: true
+          title: Imagen
+        is_available:
+          type: boolean
+          title: Disponible
+        option_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/OptionGroup'
+          readOnly: true
+      required:
+      - id
+      - merchant
+      - name
+      - option_groups
+      - price
+    PublicCategory:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 100
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Posición
+      required:
+      - id
+      - name
+    PublicMerchant:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        slug:
+          oneOf:
+          - type: string
+            maxLength: 170
+            pattern: ^[-a-zA-Z0-9_]+$
+          - type: string
+            maxLength: 0
+        description:
+          type: string
+          title: Descripción
+        address_line:
+          type: string
+          title: Dirección
+          maxLength: 255
+        location:
+          allOf:
+          - $ref: '#/components/schemas/Coordinates'
+          readOnly: true
+        delivery_radius_m:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Radio de entrega (m)
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          title: Costo de envío
+        logo:
+          type: string
+          format: uri
+          nullable: true
+        accepting_orders:
+          type: boolean
+          readOnly: true
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessHours'
+          readOnly: true
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicCategory'
+          readOnly: true
+      required:
+      - accepting_orders
+      - address_line
+      - categories
+      - hours
+      - id
+      - location
+      - name
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 20
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RegisterRoleEnum'
+          default: customer
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+      required:
+      - email
+      - full_name
+      - password
+    RegisterRoleEnum:
+      enum:
+      - customer
+      - merchant
+      - courier
+      type: string
+      description: |-
+        * `customer` - Cliente
+        * `merchant` - Comercio
+        * `courier` - Repartidor
+    Route:
+      type: object
+      properties:
+        distance_m:
+          type: integer
+        duration_s:
+          type: integer
+        coordinates:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+          description: Pares [longitud, latitud].
+        estimated:
+          type: boolean
+      required:
+      - coordinates
+      - distance_m
+      - duration_s
+      - estimated
+    Session:
+      type: object
+      properties:
+        access:
+          type: string
+        user:
+          $ref: '#/components/schemas/Me'
+      required:
+      - access
+      - user
+    SettableAvailabilityEnum:
+      enum:
+      - available
+      - offline
+      type: string
+      description: |-
+        * `available` - Disponible
+        * `offline` - Fuera de línea
+    SimulateRequest:
+      type: object
+      properties:
+        succeeded:
+          type: boolean
+      required:
+      - succeeded
+    StatusChange:
+      type: object
+      properties:
+        from_status:
+          oneOf:
+          - $ref: '#/components/schemas/OrderStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        to_status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        note:
+          type: string
+          maxLength: 300
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - to_status
+    Ticket:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - ticket
+    TransitionRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 300
+    VehicleTypeEnum:
+      enum:
+      - motorcycle
+      - bicycle
+      - car
+      - on_foot
+      type: string
+      description: |-
+        * `motorcycle` - Motocicleta
+        * `bicycle` - Bicicleta
+        * `car` - Automóvil
+        * `on_foot` - A pie
+    VerifyEmailRequest:
+      type: object
+      properties:
+        uid:
+          type: string
+          minLength: 1
+          maxLength: 32
+        token:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - password
+      - token
+      - uid
+    WeekdayEnum:
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      type: integer
+      description: |-
+        * `0` - Lunes
+        * `1` - Martes
+        * `2` - Miércoles
+        * `3` - Jueves
+        * `4` - Viernes
+        * `5` - Sábado
+        * `6` - Domingo
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

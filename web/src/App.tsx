@@ -1,7 +1,16 @@
-export default function App() {
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { RouterProvider } from 'react-router/dom'
+import type { createBrowserRouter } from 'react-router'
+
+interface AppProps {
+  queryClient: QueryClient
+  router: ReturnType<typeof createBrowserRouter>
+}
+
+export default function App({ queryClient, router }: AppProps) {
   return (
-    <main className="grid min-h-screen place-items-center">
-      <h1 className="text-3xl font-bold">MicO</h1>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   )
 }
