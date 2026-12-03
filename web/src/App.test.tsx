@@ -70,6 +70,7 @@ describe('sesión y navegación', () => {
       'POST auth/refresh/': () => json({ access: 'a1' }),
       'GET auth/me/': () => json(makeUser('merchant')),
       'GET merchant/stores/': emptyPage,
+      'GET orders/': emptyPage,
     })
     const router = open('/cliente')
 
@@ -150,6 +151,63 @@ describe('compra del cliente', () => {
 
     expect(await screen.findByRole('link', { name: 'Ver carrito (1)' })).toBeInTheDocument()
     expect(calls('POST cart/items/')).toBe(1)
+  })
+})
+
+describe('paneles de operación', () => {
+  const order = {
+    id: 9,
+    status: 'pending',
+    allowed_actions: ['accept'],
+    items: [],
+    total: '9.50',
+    merchant_name: 'Pizzería Prueba',
+    customer_name: 'Ana',
+    created_at: '2026-01-01T12:00:00Z',
+    courier: null,
+  }
+  const page = (results: unknown[]) => json({ count: 1, next: null, previous: null, results })
+
+  it('el comercio acepta un pedido nuevo', async () => {
+    const calls = fakeApi({
+      'POST auth/refresh/': () => json({ access: 'a1' }),
+      'GET auth/me/': () => json(makeUser('merchant')),
+      'GET merchant/stores/': emptyPage,
+      'GET orders/': () => page([order]),
+      'POST orders/9/accept/': () => json(order),
+    })
+    open('/comercio')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Aceptar pedido 9' }))
+
+    expect(calls('POST orders/9/accept/')).toBe(1)
+  })
+
+  it('el repartidor disponible toma un pedido', async () => {
+    const offer = {
+      id: 9,
+      merchant_name: 'Pizzería Prueba',
+      distance_m: 1200,
+      delivery_fee: '1.50',
+    }
+    const calls = fakeApi({
+      'POST auth/refresh/': () => json({ access: 'a1' }),
+      'GET auth/me/': () => json(makeUser('courier')),
+      'GET courier/profile/': () =>
+        json({ approval_status: 'approved', availability: 'available' }),
+      'GET orders/': emptyPage,
+      'GET courier/available-orders/': () => page([offer]),
+      'POST courier/orders/9/claim/': () => json(order),
+    })
+    open('/repartidor')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Tomar pedido' }))
+
+    expect(calls('POST courier/orders/9/claim/')).toBe(1)
+    // jsdom no tiene geolocalización
+    expect(screen.getByRole('button', { name: 'Reintentar ubicación' })).toBeInTheDocument()
   })
 })
 
