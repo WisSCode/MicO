@@ -5,8 +5,9 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 
 > **Estado:** refactor en curso. El código nuevo vive en `server/` y `web/`. El código
 > anterior (`Backend/` y `Frontend/`) se conserva como referencia hasta terminar la
-> migración y luego se elimina. Avance: Fase 0 (infraestructura y tooling) y Fase 1
-> (dominio del backend) completadas; sigue la Fase 2 (API HTTP segura).
+> migración y luego se elimina. Avance: Fase 0 (infraestructura y tooling), Fase 1
+> (dominio del backend) y Fase 2 (API HTTP segura) completadas; sigue la Fase 3 (tiempo real
+> e integraciones). La web nueva todavía no consume la API (Fase 4).
 
 ## Contenido
 
@@ -14,9 +15,10 @@ de pedidos. Stack: **Django + DRF** (API) y **React + TypeScript** (web).
 2. [Inicio rápido](#inicio-rápido)
 3. [Guía de Docker Compose](#guía-de-docker-compose-postgres--postgis--redis)
 4. [Backend: modelo de dominio](#backend-modelo-de-dominio-fase-1)
-5. [Mapas](#mapas)
-6. [Calidad automática y CI](#calidad-automática-y-ci)
-7. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
+5. [API HTTP](#api-http-fase-2)
+6. [Mapas](#mapas)
+7. [Calidad automática y CI](#calidad-automática-y-ci)
+8. [Reporte de tecnologías](#reporte-de-tecnologías-de-mico)
 
 ## Estructura
 
@@ -66,7 +68,7 @@ En Windows, Docker Desktop debe usar el backend **WSL 2** (es el valor por defec
 ```bash
 # 1) Variables de entorno
 cp .env.example .env
-#    Edita .env: cambia POSTGRES_PASSWORD y SECRET_KEY.
+#    Edita .env: cambia POSTGRES_PASSWORD y SECRET_KEY (mínimo 32 caracteres: firma los JWT).
 #    Genera una SECRET_KEY con:
 #    python -c "import secrets; print(secrets.token_urlsafe(50))"
 
@@ -164,8 +166,9 @@ uv run pre-commit run --all-files
 
 Cada `git commit` ejecuta: limpieza de espacios y finales de línea, detección de claves
 privadas y secretos (gitleaks), ruff (lint + formato) y ESLint/Prettier del frontend.
-En GitHub, `.github/workflows/ci.yml` repite todo en cada push/PR e incluye mypy, pytest
-(contra un PostGIS y un Redis reales) y el build del frontend.
+En GitHub, `.github/workflows/ci.yml` repite todo en cada push a `main` y en cada PR, e
+incluye mypy, la validación del esquema OpenAPI, pytest (contra un PostGIS y un Redis
+reales) y el build del frontend.
 
 ### 7. Solución de problemas
 
@@ -210,7 +213,8 @@ Convención de capas dentro de cada app:
 - `selectors.py`: consultas de lectura (incluidas las geoespaciales).
 - Los servicios lanzan excepciones de `apps/common/exceptions.py`
   (`ValidationFailed`, `Forbidden`, `NotFound`, `Conflict`, `InvalidTransition`). La capa
-  HTTP de la Fase 2 las traducirá a 400, 403, 404 y 409.
+  HTTP las traduce a 400, 403, 404 y 409.
+- `serializers.py`, `views.py` y `urls.py`: la capa HTTP (ver [API HTTP](#api-http-fase-2)).
 
 ### Ciclo de vida de un pedido
 
@@ -292,6 +296,10 @@ seguras y Content Security Policy (nativa de Django). Variables adicionales:
 | `API_DOCS_ENABLED`  | `False`     | Publica Swagger y el esquema OpenAPI (en desarrollo siempre están activos) |
 | `CSP_REPORT_ONLY`   | `False`     | Solo reporta violaciones de la CSP sin bloquearlas (para pruebas)   |
 | `SECURE_SSL_REDIRECT` | `True`    | Redirige HTTP a HTTPS                                               |
+| `NUM_PROXIES`       | `0`         | Proxies delante de la app; sin esto el límite de intentos vería la IP del proxy |
+| `SENTRY_DSN`        | (vacío)     | Activa el reporte de errores a Sentry                               |
+| `EMAIL_URL`         | `consolemail://` | Servidor SMTP; con el valor por defecto **no se envía ningún correo** |
+| `FRONTEND_URL`      | `http://localhost:5173` | Dominio de la web en los enlaces de los correos |
 
 Verificación de la configuración de producción:
 
@@ -299,6 +307,130 @@ Verificación de la configuración de producción:
 docker compose run --rm -e ALLOWED_HOSTS=api.ejemplo.com -e SECRET_KEY=<clave-larga-aleatoria> \
   server python manage.py check --deploy --settings=config.settings.prod
 ```
+
+## API HTTP (Fase 2)
+
+Base: `http://localhost:8000/api/v1/`. La referencia completa y probable de cada endpoint
+(campos, filtros y respuestas) está en Swagger: http://localhost:8000/api/docs/ (esquema en
+`/api/schema/`). En Swagger, pega el `access` que devuelve el login en **Authorize**.
+
+### Probar la API
+
+Con el stack arriba y los [datos de demostración](#datos-de-demostración) cargados
+(las cuentas de demostración ya están confirmadas; en Windows PowerShell usa `curl.exe`, o
+hazlo desde Swagger):
+
+```bash
+curl -c cookies.txt -H "Content-Type: application/json" \
+  -d '{"email":"cliente@mico.test","password":"mico-demo-123"}' \
+  http://localhost:8000/api/v1/auth/login/          # devuelve "access" y guarda la cookie
+curl -H "Authorization: Bearer <access>" http://localhost:8000/api/v1/orders/
+curl -b cookies.txt -c cookies.txt -X POST http://localhost:8000/api/v1/auth/refresh/
+curl -b cookies.txt -X POST http://localhost:8000/api/v1/auth/logout/
+```
+
+`cookies.txt` contiene una sesión: bórralo al terminar.
+
+### Endpoints
+
+| Quién | Rutas | Para qué |
+| --- | --- | --- |
+| Público | `GET health/` | Estado del servicio |
+| Público | `GET merchants/`, `merchants/{slug}/`, `merchants/{slug}/products/` | Comercios aprobados y su menú. `?search=`, `?lat=&lng=` (solo los que entregan ahí) |
+| Público | `GET products/` | Búsqueda de productos: `?search=`, `merchant`, `category`, `ordering` |
+| Público | `POST auth/register/`, `verify-email/` | Registro y confirmación del correo |
+| Público | `POST auth/login/`, `refresh/`, `logout/` | Sesión |
+| Autenticado | `GET, PATCH auth/me/` | Perfil propio (nombre, teléfono, foto) |
+| Cliente | `addresses/` (CRUD) y `addresses/{id}/set-default/` | Direcciones |
+| Cliente | `cart/`, `cart/items/`, `cart/items/{id}/` | Carrito |
+| Cliente | `POST checkout/` | Convierte el carrito en pedidos |
+| Según rol | `GET orders/`, `orders/{id}/` | Pedidos propios. `?status=`, `active`, `merchant` |
+| Según rol | `POST orders/{id}/accept/`, `prepare/`, `ready/`, `pick-up/`, `deliver/`, `cancel/` | Cambios de estado (con `note` opcional) |
+| Comercio | `merchant/stores/` (crear, ver, editar) y `PUT merchant/stores/{id}/hours/` | Sus comercios y horarios |
+| Comercio | `merchant/categories/`, `products/`, `option-groups/`, `options/` | Su catálogo (CRUD) |
+| Repartidor | `courier/profile/` | Perfil y estado de aprobación |
+| Repartidor aprobado | `courier/availability/`, `location/`, `available-orders/`, `orders/{id}/claim/` | Reparto |
+
+No existe `PATCH` sobre un pedido: su estado solo cambia con las acciones. Cada pedido
+incluye `allowed_actions` con las que el usuario actual puede ejecutar.
+
+### Convenciones
+
+- **Coordenadas:** `{"latitude": 8.98, "longitude": -79.52}`.
+- **Paginación:** `?page=` y `?page_size=` (20 por defecto, máximo 100); la respuesta trae
+  `count`, `next`, `previous` y `results`.
+- **Imágenes:** `multipart/form-data`; JPG, PNG o WebP de hasta 2 MB.
+- **Errores:** [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807)
+  (`application/problem+json`). Nunca incluyen trazas ni mensajes internos.
+
+```json
+{"type": "about:blank", "title": "Bad Request", "status": 400,
+ "detail": "Los datos enviados no son válidos.", "code": "validation_failed",
+ "errors": {"email": ["Ya existe una cuenta con este correo."]}}
+```
+
+### Sesiones y seguridad
+
+- **Access token** (JWT, 15 min): llega en el cuerpo; la web lo guardará solo en memoria y
+  lo envía como `Authorization: Bearer <token>`.
+- **Refresh token** (7 días): solo en la cookie `mico_refresh` (`HttpOnly`, `SameSite=Lax`,
+  limitada a `/api/v1/auth/` y `Secure` fuera de desarrollo). `refresh/` entrega uno nuevo e
+  invalida el anterior.
+- **Cierre de sesión inmediato:** los tokens de una sesión comparten un identificador (`sid`).
+  `logout/` invalida el refresh y anota el `sid` en Redis, así que sus access tokens dejan de
+  valer al instante; las sesiones de otros dispositivos siguen abiertas. Si Redis no responde,
+  las peticiones autenticadas fallan en vez de aceptarse.
+- Los endpoints de sesión rechazan peticiones con un `Origin` que no esté en
+  `CORS_ALLOWED_ORIGINS` (ni sea la propia API).
+- **Límite de intentos por IP:** login y login del panel `/admin/` 5/min, registro 10/hora,
+  confirmación de correo 10/min y refresh 30/min (responde 429 con `Retry-After`).
+- **Permisos:** autenticación obligatoria por defecto; cada área exige su rol y cada consulta
+  se filtra por propietario, así que un recurso ajeno responde 404.
+- **Privacidad:** antes de tomar un pedido el repartidor no ve datos del cliente, y ningún
+  endpoint expone las ubicaciones de los repartidores.
+
+Los tokens revocados o vencidos se acumulan en la base; se limpian con
+`docker compose exec server python manage.py flushexpiredtokens` (se programará en la Fase 3).
+
+### Alta de comercios y repartidores
+
+`register/` responde siempre lo mismo (202), exista o no el correo, para no revelar quién
+tiene cuenta. Si el correo es nuevo, la cuenta queda sin confirmar y se envía un enlace; si
+ya existe, su dueño recibe un aviso y nada cambia. `verify-email/` pide `uid`, `token` y la
+contraseña elegida, activa la cuenta y abre la sesión. El enlace caduca a los 3 días y es de
+un solo uso; registrarse de nuevo con un correo sin confirmar reemplaza el registro anterior.
+Hasta confirmarla, el login responde igual que con una clave errónea.
+
+En desarrollo (`EMAIL_URL=consolemail://`) el correo se imprime en
+`docker compose logs server`; copia de ahí `uid` y `token`. La página
+`/verificar-correo` del enlace llegará con la web (Fase 4).
+
+El registro público admite los roles `customer`, `merchant` y `courier` (nunca `admin`).
+Un repartidor queda **pendiente de aprobación**; un comerciante crea su comercio, que también
+queda pendiente. Mientras tanto el comercio puede preparar su menú, pero no aparece en el
+catálogo ni recibe pedidos, y el repartidor solo puede ver su perfil. Un administrador
+aprueba desde http://localhost:8000/admin/ con la acción «Aprobar ... seleccionados».
+
+### Logs y errores
+
+Cada petición se registra con structlog: método, ruta (sin parámetros), estado, duración, id
+de usuario y `request_id`, que también vuelve en la cabecera `X-Request-ID`. En desarrollo
+salen legibles y con `LOG_JSON=True` (o `DEBUG=False`) en JSON. Sentry solo se activa si se
+define `SENTRY_DSN`, y se configura para no enviar datos del usuario, cuerpos, cookies,
+parámetros de URL ni variables locales.
+
+Variables (todas opcionales, con su valor por defecto en `.env.example`):
+
+| Variable | Efecto |
+| --- | --- |
+| `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | Duración de los tokens |
+| `REFRESH_COOKIE_SAMESITE` | `SameSite` de la cookie de sesión |
+| `THROTTLE_LOGIN`, `THROTTLE_REGISTER`, `THROTTLE_REFRESH`, `THROTTLE_VERIFY`, `THROTTLE_ADMIN_LOGIN` | Límites, formato `5/min`, `10/hour` |
+| `EMAIL_URL`, `DEFAULT_FROM_EMAIL` | Servidor de correo y remitente |
+| `FRONTEND_URL` | URL de la web usada en los enlaces de los correos |
+| `NUM_PROXIES` | Proxies de confianza delante de la app |
+| `LOG_LEVEL`, `LOG_JSON` | Nivel y formato de los logs |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` | Reporte de errores y trazas |
 
 ## Mapas
 
@@ -319,7 +451,7 @@ Para cada herramienta se responde lo mismo:
 - **Rol en el proyecto:** dónde vive y cómo se usa.
 - **Reemplaza a:** lo que había antes (o la ausencia de ello).
 
-Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indicada.
+Estado: ✅ instalada y verificada · ⏳ prevista en la fase indicada.
 
 ---
 
@@ -377,7 +509,7 @@ Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indic
 #### django-cors-headers ✅
 - **Qué es:** middleware que agrega las cabeceras CORS.
 - **Función general:** permite que un navegador en un origen (la web) llame a una API en otro origen de forma controlada.
-- **Aporte a MicO:** lista blanca explícita de orígenes (`CORS_ALLOWED_ORIGINS`). Necesaria además para que la cookie de refresh (Fase 2) viaje con `credentials`.
+- **Aporte a MicO:** lista blanca explícita de orígenes (`CORS_ALLOWED_ORIGINS`). Necesaria además para que la cookie de refresh viaje con `credentials`.
 - **Rol:** middleware en `base.py`, orígenes configurables por entorno.
 - **Reemplaza a:** la misma librería, pero con un origen fijo en el código.
 
@@ -385,7 +517,7 @@ Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indic
 - **Qué es:** filtros declarativos para querysets, integrados con DRF.
 - **Función general:** búsquedas y filtros por parámetros de URL sin escribir `if` manuales en cada vista.
 - **Aporte a MicO:** devuelve la búsqueda de empresas y productos que se rompió en el último commit (`?search=`), de forma reutilizable y probada.
-- **Rol:** filtros de catálogo, pedidos e historial a partir de la Fase 1.
+- **Rol:** filtros de productos, catálogo del comercio y pedidos.
 - **Reemplaza a:** `if search: queryset.filter(nombre__icontains=...)` repetido a mano en cada vista.
 
 #### psycopg 3 ✅
@@ -442,16 +574,18 @@ Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indic
 - **Aporte a MicO:** enviar correos, expirar pedidos que nadie aceptó, calcular ventas agregadas, procesar webhooks de pago. Mantiene las respuestas de la API rápidas.
 - **Reemplaza a:** hacer todo dentro de la vista (bloqueando al usuario) o no hacerlo.
 
-#### djangorestframework-simplejwt (configuración reforzada) ⏳ Fase 2
+#### djangorestframework-simplejwt (configuración reforzada) ✅
 - **Qué es:** autenticación con JSON Web Tokens para DRF.
 - **Función general:** sesiones sin estado mediante tokens firmados.
-- **Aporte a MicO:** se mantiene la librería, pero cambia cómo se usa: *access token* en memoria y *refresh token* en cookie `httpOnly` con rotación y lista negra. Un ataque XSS ya no puede robar la sesión. Hoy el token está en `localStorage` y se lee en 36 lugares.
+- **Aporte a MicO:** se mantiene la librería, pero cambia cómo se usa: *access token* en memoria y *refresh token* en cookie `httpOnly` con rotación y lista negra. Un ataque XSS ya no puede robar la sesión. En el código anterior el token está en `localStorage` y se lee en 36 lugares.
+- **Rol:** `apps/accounts/` (servicios de sesión y vistas) y su app `token_blacklist`.
 - **Reemplaza a:** el mismo paquete usado con tokens en `localStorage` y sin logout real.
 
-#### structlog + Sentry ⏳ Fase 2
+#### structlog + Sentry ✅
 - **Qué son:** structlog produce logs estructurados (JSON); Sentry captura y agrupa errores en producción.
 - **Función general:** observabilidad: saber qué falla y por qué sin acceder al servidor.
-- **Aporte a MicO:** reemplaza los `print(...)` con correos de usuarios y datos de peticiones que hay en `views.py`, que además filtran datos personales.
+- **Aporte a MicO:** reemplaza los `print(...)` con correos de usuarios y datos de peticiones que hay en el `views.py` anterior, que además filtran datos personales.
+- **Rol:** `config/observability.py` y `apps/common/middleware.py`.
 - **Reemplaza a:** `print()` y `str(e)` devuelto al cliente.
 
 #### django-storages (S3/R2) ⏳ Fase 7
@@ -622,8 +756,8 @@ Estado: ✅ instalada y verificada en la Fase 0 · ⏳ prevista en la fase indic
 | Datos | PostgreSQL 17 · PostGIS 3.5 · psycopg 3 | ✅ |
 | Caché | Redis 7 | ✅ |
 | Tiempo real y tareas | Channels · Celery | ⏳ Fase 3 |
-| Auth reforzada | simplejwt con cookie httpOnly | ⏳ Fase 2 |
-| Observabilidad | structlog · Sentry | ⏳ Fase 2 |
+| Auth reforzada | simplejwt con cookie httpOnly | ✅ |
+| Observabilidad | structlog · Sentry | ✅ |
 | Paquetes y calidad (py) | uv · ruff · mypy · pytest · factory-boy | ✅ |
 | Git y CI | pre-commit · gitleaks · GitHub Actions | ✅ |
 | Contenedores | Docker · Compose | ✅ |

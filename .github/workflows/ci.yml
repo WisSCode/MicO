@@ -31,7 +31,7 @@ jobs:
         image: redis:7-alpine
         ports: ["6379:6379"]
     env:
-      SECRET_KEY: ci-only-not-a-secret
+      SECRET_KEY: ci-only-not-a-secret-ci-only-not-a-secret
       DATABASE_URL: postgis://mico:mico@localhost:5432/mico
       REDIS_URL: redis://localhost:6379/0
     steps:
@@ -45,6 +45,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
+      - run: uv run python manage.py spectacular --validate --fail-on-warn --file /dev/null
       - run: uv run pytest
 
   web:

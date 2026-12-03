@@ -1,8 +1,11 @@
 """Configuración base compartida por todos los entornos."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
+
+from config.observability import init_sentry, logging_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -25,6 +28,7 @@ INSTALLED_APPS = [
     "django.contrib.gis",
     # Terceros
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "corsheaders",
     "django_filters",
@@ -44,6 +48,7 @@ AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "apps.common.middleware.RequestLogMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -106,23 +111,94 @@ MEDIA_ROOT = BASE_DIR / "media"
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
 CORS_ALLOW_CREDENTIALS = True
 
+CORS_EXPOSE_HEADERS = ["X-Request-ID", "Retry-After"]
+
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.SessionJWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
-    "PAGE_SIZE": 20,
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.DefaultPagination",
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
+    "EXCEPTION_HANDLER": "apps.common.problems.problem_exception_handler",
+    "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    # Límite de intentos por IP en la autenticación (API y panel de administración)
+    "DEFAULT_THROTTLE_RATES": {
+        "login": env("THROTTLE_LOGIN", default="5/min"),
+        "register": env("THROTTLE_REGISTER", default="10/hour"),
+        "refresh": env("THROTTLE_REFRESH", default="30/min"),
+        "verify": env("THROTTLE_VERIFY", default="10/min"),
+        "admin_login": env("THROTTLE_ADMIN_LOGIN", default="5/min"),
+    },
+    # Proxies delante de la aplicación (0 = ignorar X-Forwarded-For, que es falsificable)
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }
+
+# --- Autenticación JWT ---
+# El access token viaja en la cabecera Authorization; el refresh, en una cookie httpOnly.
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=15)),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("JWT_REFRESH_DAYS", default=7)),
+    "UPDATE_LAST_LOGIN": True,
+}
+REFRESH_COOKIE_NAME = "mico_refresh"
+REFRESH_COOKIE_PATH = "/api/v1/auth/"
+REFRESH_COOKIE_SECURE = True  # dev.py lo desactiva (HTTP local)
+REFRESH_COOKIE_SAMESITE = env("REFRESH_COOKIE_SAMESITE", default="Lax")
+
+# --- Correo ---
+# smtp://usuario:clave@host:587 (smtp+tls:// para TLS); consolemail:// lo imprime en los logs
+_email = env.email_url("EMAIL_URL", default="consolemail://")
+_smtp_options = {
+    "host": _email.get("EMAIL_HOST"),
+    "port": _email.get("EMAIL_PORT"),
+    "username": _email.get("EMAIL_HOST_USER"),
+    "password": _email.get("EMAIL_HOST_PASSWORD"),
+    "use_tls": _email.get("EMAIL_USE_TLS", False),
+    "use_ssl": _email.get("EMAIL_USE_SSL", False),
+    "timeout": 10,
+}
+MAILERS = {
+    "default": {
+        "BACKEND": _email["EMAIL_BACKEND"],
+        "OPTIONS": _smtp_options if _email["EMAIL_BACKEND"].endswith("smtp.EmailBackend") else {},
+    }
+}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="MicO <no-reply@mico.test>")
+# URL de la web, usada en los enlaces de los correos
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173").rstrip("/")
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "MicO API",
     "DESCRIPTION": "API de la plataforma de delivery MicO.",
-    "VERSION": "0.1.0",
+    "VERSION": "0.2.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_PATH_PREFIX": "/api/v1",
+    "ENUM_NAME_OVERRIDES": {
+        "OrderStatusEnum": "apps.orders.states.OrderStatus",
+        "ApprovalStatusEnum": "apps.common.models.ApprovalStatus",
+        "PaymentMethodEnum": "apps.orders.models.PaymentMethod",
+        "AvailabilityEnum": "apps.accounts.models.CourierProfile.Availability",
+        "SettableAvailabilityEnum": "apps.delivery.serializers.SETTABLE_AVAILABILITY",
+        "VehicleTypeEnum": "apps.accounts.models.CourierProfile.Vehicle",
+    },
 }
+
+# --- Observabilidad ---
+LOGGING = logging_config(
+    json_logs=env.bool("LOG_JSON", default=not DEBUG), level=env("LOG_LEVEL", default="INFO")
+)
+init_sentry(
+    dsn=env("SENTRY_DSN", default=""),
+    environment=env("SENTRY_ENVIRONMENT", default="development" if DEBUG else "production"),
+    traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),
+)
 
 # --- Reglas de negocio configurables ---
 # Una ubicación de repartidor más antigua que esto se considera inactiva
 COURIER_LOCATION_TTL_MINUTES = 5
 # Tope de unidades por línea del carrito
 CART_MAX_LINE_QUANTITY = 50
+# Tamaño máximo de las imágenes subidas
+MAX_IMAGE_UPLOAD_BYTES = 2 * 1024 * 1024
